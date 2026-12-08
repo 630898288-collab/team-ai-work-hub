@@ -4,6 +4,9 @@ import { api, fmtDate, type Asset, type Meta, type PublishToken, type ViewsSumma
 import { withShare } from '../share';
 import Settings from './admin/Settings';
 import Users from './admin/Users';
+import PasswordActionDialog, {
+  type PasswordAction, type PasswordActionResult, type PasswordActionTarget,
+} from '../components/PasswordActionDialog';
 
 /** 后台浏览量统计：累计 / 今日 / 近 N 天访客（含匿名）/ 今日最热成果 */
 function ViewsPanel() {
@@ -55,8 +58,8 @@ export default function Admin({ meta }: { meta: Meta }) {
   const [autoMeta, setAutoMeta] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  /** 管理员重置出的新密码，一次性展示；关掉就查不到 */
-  const [issuedPassword, setIssuedPassword] = useState('');
+  /** 密码操作走应用内弹窗，避免原生 confirm 被宿主拦截或顶部提示看不见 */
+  const [pwTarget, setPwTarget] = useState<PasswordActionTarget | null>(null);
   const [editing, setEditing] = useState<Asset | null>(null);
   const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -124,14 +127,6 @@ export default function Admin({ meta }: { meta: Meta }) {
         </div>
       )}
       {msg && <div className="banner info">{msg}</div>}
-      {issuedPassword && (
-        <div className="banner info pw-issued-banner">
-          新访问密码：<code className="pw-inline-code">{issuedPassword}</code>
-          <button className="ghost-btn" onClick={() => navigator.clipboard?.writeText(issuedPassword)}>复制</button>
-          <span>仅本次显示；请立即发给需要访问的同事，旧密码已失效。</span>
-          <button className="ghost-btn" onClick={() => setIssuedPassword('')}>知道了</button>
-        </div>
-      )}
 
       <ViewsPanel />
 
@@ -403,24 +398,9 @@ export default function Admin({ meta }: { meta: Meta }) {
                       title={a.password_protected
                         ? '重新生成密码，旧密码与所有已解锁浏览器立即失效'
                         : '生成随机密码；详情页、新窗口直链与下载都会要求输入'}
-                      onClick={async () => {
-                        const on = !!a.password_protected;
-                        if (!confirm(on
-                          ? `重新生成「${a.title}」的访问密码？\n旧密码会立即失效，需要把新密码重新发给同事。`
-                          : `为「${a.title}」设置访问密码？\n生成后详情页、新窗口直链与下载都需要密码。`)) return;
-                        setBusy(true);
-                        setMsg('');
-                        setIssuedPassword('');
-                        try {
-                          const r = await api.setAssetPassword(a.id, 'regenerate');
-                          patchItem(a.id, r.asset);
-                          setIssuedPassword(r.accessPassword ?? '');
-                          setMsg(`已生成「${a.title}」的访问密码，请立即复制保存。`);
-                        } catch (e: any) {
-                          setMsg(`密码操作失败：${e?.message ?? e}`);
-                        }
-                        setBusy(false);
-                      }}
+                      onClick={() => setPwTarget({
+                        id: a.id, title: a.title, action: 'regenerate', passwordProtected: !!a.password_protected,
+                      })}
                     >
                       {a.password_protected ? '重置密码' : '设置密码'}
                     </button>
@@ -429,20 +409,9 @@ export default function Admin({ meta }: { meta: Meta }) {
                         className="ghost-btn"
                         disabled={busy}
                         title="取消后任何人都能直接打开内容与直链"
-                        onClick={async () => {
-                          if (!confirm(`取消「${a.title}」的访问密码？\n取消后内容、下载与新窗口直链都不再需要密码。`)) return;
-                          setBusy(true);
-                          setMsg('');
-                          setIssuedPassword('');
-                          try {
-                            const r = await api.setAssetPassword(a.id, 'clear');
-                            patchItem(a.id, r.asset);
-                            setMsg(`已取消「${a.title}」的访问密码。`);
-                          } catch (e: any) {
-                            setMsg(`取消密码失败：${e?.message ?? e}`);
-                          }
-                          setBusy(false);
-                        }}
+                        onClick={() => setPwTarget({
+                          id: a.id, title: a.title, action: 'clear', passwordProtected: true,
+                        })}
                       >
                         取消密码
                       </button>
@@ -589,6 +558,15 @@ export default function Admin({ meta }: { meta: Meta }) {
       </div>
 
       {editing && <EditModal asset={editing} onClose={() => setEditing(null)} onSaved={reload} />}
+      <PasswordActionDialog
+        target={pwTarget}
+        runAction={(id, action) => api.setAssetPassword(id, action)}
+        onDone={(r: PasswordActionResult) => {
+          patchItem(r.asset.id, r.asset);
+          setMsg(r.accessPassword ? '新访问密码已生成，请在弹窗内复制保存。' : '已取消访问密码。');
+        }}
+        onClose={() => setPwTarget(null)}
+      />
     </div>
   );
 }
