@@ -10,11 +10,14 @@ import { appendSetCookie } from './cookies.js';
  * 成果级访问密码。
  *
  * 设计约束：
- *  1) 明文密码只在「生成那一次」回给发布者，库里只存 scrypt 哈希；忘记只能由管理员重置。
+ *  1) 校验只认 scrypt 哈希；为了「复制分享链接时自动带密码」，另存一份 AES-GCM 密文，
+ *     仅创建者/管理员可通过受控接口取回明文。库里没有可直接读出的密码。
  *  2) 解锁状态用服务端签名 Cookie，按成果粒度记录，并绑定 password_at 版本号：
- *     管理员一重置密码，所有旧 Cookie 立即失效，不需要回收浏览器。
+ *     重置密码后所有旧 Cookie 立即失效，不需要回收浏览器。
  *  3) 所有内容出口都必须过同一道闸门：详情 API、/raw、/go、/dl、embed 探测、浏览计数。
  *     只拦详情页是没用的 —— 别人转发 /raw 直链就能绕过去。
+ *  4) 创建者与管理员对自己可见的成果免输密码（密码是给被分享者用的）；
+ *     其他访客仍走密码门。判定集中在 canPassGate，避免各出口口径分叉。
  */
 
 const COOKIE = 'hub_pw';
@@ -71,6 +74,40 @@ export function verifyPassword(plain: string, stored?: string | null): boolean {
 }
 
 /* ------------------------------------------------------------------ *
+ * 密码密文（仅用于创建者/管理员复制带密码的分享文案）
+ * ------------------------------------------------------------------ */
+
+/** 从既有签名密钥派生独立的加密子密钥，避免 HMAC 与 AES 共用同一把钥匙 */
+function cipherKey(): Buffer {
+  return crypto.createHmac('sha256', secret()).update('password-cipher-v1').digest();
+}
+
+/** AES-256-GCM：v1.<iv>.<tag>.<ciphertext>，全部 base64url */
+export function encryptPassword(plain: string): string {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', cipherKey(), iv);
+  const out = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
+  return `v1.${iv.toString('base64url')}.${c.getAuthTag().toString('base64url')}.${out.toString('base64url')}`;
+}
+
+/** 取回密码明文；旧数据无密文或密钥更换后返回 null，调用方需降级为纯链接 */
+export function decryptPassword(stored?: string | null): string | null {
+  if (!stored) return null;
+  const parts = stored.split('.');
+  if (parts.length !== 4 || parts[0] !== 'v1') return null;
+  try {
+    const iv = Buffer.from(parts[1], 'base64url');
+    const tag = Buffer.from(parts[2], 'base64url');
+    const body = Buffer.from(parts[3], 'base64url');
+    const d = crypto.createDecipheriv('aes-256-gcm', cipherKey(), iv);
+    d.setAuthTag(tag);
+    return Buffer.concat([d.update(body), d.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ *
  * 发布时设置密码
  * ------------------------------------------------------------------ */
 
@@ -115,8 +152,8 @@ export type PasswordResult = {
 
 export function applyPassword(assetId: string, setting: PasswordSetting): PasswordResult {
   const row = db
-    .prepare('SELECT password_protected, password_hash FROM assets WHERE id = ?')
-    .get(assetId) as { password_protected: number; password_hash: string | null } | undefined;
+    .prepare('SELECT password_protected, password_hash, password_cipher FROM assets WHERE id = ?')
+    .get(assetId) as { password_protected: number; password_hash: string | null; password_cipher: string | null } | undefined;
   if (!row) {
     return { passwordProtected: false, accessPassword: null, generated: false, kept: false, cleared: false };
   }
@@ -125,7 +162,7 @@ export function applyPassword(assetId: string, setting: PasswordSetting): Passwo
     return { passwordProtected: already, accessPassword: null, generated: false, kept: true, cleared: false };
   }
   if (setting.mode === 'clear') {
-    db.prepare('UPDATE assets SET password_protected = 0, password_hash = NULL, password_at = NULL WHERE id = ?')
+    db.prepare('UPDATE assets SET password_protected = 0, password_hash = NULL, password_at = NULL, password_cipher = NULL WHERE id = ?')
       .run(assetId);
     return { passwordProtected: false, accessPassword: null, generated: false, kept: false, cleared: true };
   }
@@ -136,8 +173,8 @@ export function applyPassword(assetId: string, setting: PasswordSetting): Passwo
   }
   const plain = setting.mode === 'set' ? setting.password : generatePassword();
   const at = new Date().toISOString();
-  db.prepare('UPDATE assets SET password_protected = 1, password_hash = ?, password_at = ? WHERE id = ?')
-    .run(hashPassword(plain), at, assetId);
+  db.prepare('UPDATE assets SET password_protected = 1, password_hash = ?, password_at = ?, password_cipher = ? WHERE id = ?')
+    .run(hashPassword(plain), at, encryptPassword(plain), assetId);
   return {
     passwordProtected: true,
     accessPassword: plain,
@@ -177,7 +214,7 @@ export function manageAssetPassword(
   if (!exists) return { ok: false, error: '不存在', accessPassword: null, passwordProtected: false };
 
   if (action === 'clear') {
-    db.prepare('UPDATE assets SET password_protected = 0, password_hash = NULL, password_at = NULL WHERE id = ?')
+    db.prepare('UPDATE assets SET password_protected = 0, password_hash = NULL, password_at = NULL, password_cipher = NULL WHERE id = ?')
       .run(assetId);
     return { ok: true, accessPassword: null, passwordProtected: false };
   }
@@ -195,8 +232,8 @@ export function manageAssetPassword(
     return { ok: false, error: '不支持的操作', accessPassword: null, passwordProtected: false };
   }
 
-  db.prepare('UPDATE assets SET password_protected = 1, password_hash = ?, password_at = ? WHERE id = ?')
-    .run(hashPassword(plain), new Date().toISOString(), assetId);
+  db.prepare('UPDATE assets SET password_protected = 1, password_hash = ?, password_at = ?, password_cipher = ? WHERE id = ?')
+    .run(hashPassword(plain), new Date().toISOString(), encryptPassword(plain), assetId);
   return { ok: true, accessPassword: plain, passwordProtected: true };
 }
 
@@ -244,6 +281,17 @@ export function isUnlocked(req: FastifyRequest, row: any): boolean {
   const g = readGrant(req);
   if (!g) return false;
   return g.g[row.id] != null && g.g[row.id] === String(row.password_at ?? '');
+}
+
+/**
+ * 统一闸门：创建者（owner_id 命中）与管理员对自己可见的成果免输密码。
+ * 所有内容出口都调用它，确保前台/直链/embed 口径完全一致。
+ * 注意 ADMIN 免密仅针对已授权访问的成果；隐藏/删除仍由各出口自身的可见性判定处理。
+ */
+export function canPassGate(req: FastifyRequest, row: any, user?: { id: string; role: 'admin' | 'member' } | null): boolean {
+  if (!row?.password_protected) return true;
+  if (user && (user.role === 'admin' || (Boolean(row.owner_id) && row.owner_id === user.id))) return true;
+  return isUnlocked(req, row);
 }
 
 export function grantUnlock(req: FastifyRequest, reply: FastifyReply, row: any): void {
@@ -294,12 +342,13 @@ export function redactLocked<T extends Record<string, any>>(a: T): T {
     file_path: undefined,
     raw_text: undefined,
     password_hash: undefined,
+    password_cipher: undefined,
   };
 }
 
-/** 任何响应都不该把哈希带出去 */
+/** 任何响应都不该把哈希或密文带出去（密文只能通过受控接口取明文） */
 export function stripPasswordSecret<T extends Record<string, any>>(a: T): T {
-  return { ...a, password_hash: undefined };
+  return { ...a, password_hash: undefined, password_cipher: undefined };
 }
 
 export function lockedPayload(row: any) {

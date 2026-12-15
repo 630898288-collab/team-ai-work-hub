@@ -19,7 +19,7 @@ import { renderer } from './services/renderers.js';
 import { sessionUser } from './auth.js';
 import { ensureVisitor, isTopLevelView, recordView } from './services/views.js';
 import { resolveSkillDownload } from './services/skill.js';
-import { isUnlocked, passwordPage, safeNext } from './services/password.js';
+import { canPassGate, passwordPage, safeNext } from './services/password.js';
 
 const app = Fastify({ logger: false, bodyLimit: 256 * 1024 * 1024 });
 
@@ -38,7 +38,7 @@ function blockedFromFrontend(row: any, req: any): boolean {
  * 不是 401 JSON。解锁成功后密码页自己跳回原地址，分享码等 query 参数原样保留。
  */
 function sendPasswordGate(row: any, req: any, reply: any): boolean {
-  if (isUnlocked(req, row)) return false;
+  if (canPassGate(req, row, sessionUser(req)?.user)) return false;
   reply.header('content-type', 'text/html; charset=utf-8');
   reply.header('cache-control', 'no-store');
   reply.header('referrer-policy', 'no-referrer');

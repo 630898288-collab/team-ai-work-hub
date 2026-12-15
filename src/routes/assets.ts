@@ -8,9 +8,9 @@ import { config } from '../config.js';
 import { collectStats, enrichAsset } from '../services/labels.js';
 import { recordView } from '../services/views.js';
 import {
-  isUnlocked, grantUnlock, lockedPayload, redactLocked, stripPasswordSecret,
+  canPassGate, grantUnlock, lockedPayload, redactLocked, stripPasswordSecret,
   verifyPassword, tooManyFailures, noteUnlockFailure, clearUnlockFailures,
-  manageAssetPassword,
+  manageAssetPassword, decryptPassword,
 } from '../services/password.js';
 
 const VIEW_FIELDS = `id, title, type, source_kind, status, author, summary, description, use_cases, audience,
@@ -62,7 +62,7 @@ export async function assetRoutes(app: FastifyInstance) {
       items: res.items.map((a) => {
         // 密码成果在列表里照常露出卡片（带锁标记），但正文、原件地址、结构化对话一律不外泄。
         // 只拦详情页没用：列表接口若把 preview_url / metadata.conversation 返回去，等于绕过密码。
-        if (a.password_protected && !isUnlocked(req, a)) {
+        if (a.password_protected && !canPassGate(req, a, user?.user)) {
           return { ...redactLocked(a), raw_text: undefined, can_delete: canDelete(a, user?.user) };
         }
         return {
@@ -81,9 +81,9 @@ export async function assetRoutes(app: FastifyInstance) {
     const user = sessionUser(req);
     const row = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as any;
     if (!row || isHiddenFrom(row, user?.user)) return reply.code(404).send({ error: '不存在' });
-    // 密码门不设管理员豁免：想看内容就得输密码，管理员要换密码走后台重置接口。
-    // 这样 AUTH_PROVIDER=none 的本地调试也不会把闸门整体旁路掉。
-    if (!isUnlocked(req, row)) return reply.code(401).send(lockedPayload(row));
+    // 密码是给被分享者用的：创建者本人与管理员免输，其他访客仍需密码。
+    // 隐藏/软删除仍由上面的 isHiddenFrom 独立判定，管理员免密不等于绕过下架。
+    if (!canPassGate(req, row, user?.user)) return reply.code(401).send(lockedPayload(row));
     return {
       ...enrichAsset(shape(row), collectStats(user?.user.id)),
       can_delete: canDelete(row, user?.user),
@@ -125,10 +125,10 @@ export async function assetRoutes(app: FastifyInstance) {
    */
   app.post('/api/assets/:id/view', async (req: FastifyRequest, reply: FastifyReply) => {
     const { id } = req.params as { id: string };
-    const row = db.prepare('SELECT id, password_protected, password_hash, password_at FROM assets WHERE id = ?').get(id) as any;
+    const row = db.prepare('SELECT id, owner_id, password_protected, password_hash, password_at FROM assets WHERE id = ?').get(id) as any;
     // 没解锁就不计浏览：连内容都没看到，不该把「看过」算进去
     if (!row) return reply.code(404).send({ error: '不存在' });
-    if (!isUnlocked(req, row)) return reply.code(401).send(lockedPayload(row));
+    if (!canPassGate(req, row, sessionUser(req)?.user)) return reply.code(401).send(lockedPayload(row));
     const out = recordView(req, reply, id, 'detail');
     if (!out) return reply.code(404).send({ error: '不存在' });
     return out;
@@ -142,7 +142,7 @@ export async function assetRoutes(app: FastifyInstance) {
     const row = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as any;
     if (!row || isHiddenFrom(row, user)) return reply.code(404).send({ error: '不存在' });
     // 收藏接口会回带完整对象，不设闸门就等于从收藏按钮拿到正文
-    if (!isUnlocked(req, row)) return reply.code(401).send(lockedPayload(row));
+    if (!canPassGate(req, row, user)) return reply.code(401).send(lockedPayload(row));
     const hit = db.prepare('SELECT 1 FROM favorites WHERE user_id = ? AND asset_id = ?').get(user.id, id);
     if (hit) {
       db.prepare('DELETE FROM favorites WHERE user_id = ? AND asset_id = ?').run(user.id, id);
@@ -168,7 +168,7 @@ export async function assetRoutes(app: FastifyInstance) {
     });
     return {
       items: res.items.map((a) => {
-        if (a.password_protected && !isUnlocked(req, a)) {
+        if (a.password_protected && !canPassGate(req, a, user)) {
           return { ...redactLocked(a), can_delete: canDelete(a, user) };
         }
         return {
@@ -234,6 +234,25 @@ export async function assetRoutes(app: FastifyInstance) {
       passwordProtected: result.passwordProtected,
       asset: { ...enrichAsset(shape(fresh), collectStats(user.id)), can_delete: canDelete(fresh, user) },
     };
+  });
+
+  /**
+   * 取回访问密码明文，仅用于「复制分享链接」时拼出带密码文案。
+   * 权限与管理密码一致：只认 owner_id 或管理员，普通访客即使已解锁也不能取；
+   * 旧成果没有密文时返回 legacy=true，让前端降级为纯链接并提示重置一次密码。
+   */
+  app.get('/api/assets/:id/password', async (req: FastifyRequest, reply: FastifyReply) => {
+    const user = requireAccess(req, reply);
+    if (!user) return;
+    const { id } = req.params as { id: string };
+    const row = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as any;
+    if (!row || isHiddenFrom(row, user) || row.deleted_at) return reply.code(404).send({ error: '不存在' });
+    if (!canDelete(row, user)) {
+      return reply.code(403).send({ error: '只能获取自己发布成果的分享密码' });
+    }
+    if (!row.password_protected) return { password: null, legacy: false };
+    const password = decryptPassword(row.password_cipher);
+    return { password, legacy: password === null };
   });
 
   app.get('/api/facets', async () => facets());

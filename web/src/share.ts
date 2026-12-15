@@ -79,6 +79,18 @@ export function shareUrl(path: string): string {
 }
 
 /**
+ * 百度网盘式分享文案：链接与密码一次复制。
+ * 无密码时只给链接；密码为空但成果确实加密（旧数据）时给出明确提示，
+ * 避免同事拿到一条打不开的链接而不知道原因。
+ */
+export function buildShareText(title: string, link: string, password: string | null, legacy?: boolean): string {
+  const head = `【${title || '成果分享'}】${link}`;
+  if (password) return `${head}\n访问密码：${password}\n打开链接后输入密码即可查看。`;
+  if (legacy) return `${head}\n（该成果为旧格式加密，请联系发布者重置密码后重新分享。）`;
+  return head;
+}
+
+/**
  * 把分享码补回地址栏。
  * 后端 302 重定向（飞书登录回调成功后 redirect('/')、账号停用 redirect('/?disabled=1')）
  * 都会丢掉 query，导致用户此时复制地址栏又拿到一条无码链接。

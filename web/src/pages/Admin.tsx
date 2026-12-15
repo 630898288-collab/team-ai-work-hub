@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, fmtDate, type Asset, type Meta, type PublishToken, type ViewsSummary } from '../api';
-import { withShare } from '../share';
+import { withShare, shareUrl, copyText, buildShareText } from '../share';
 import Settings from './admin/Settings';
 import Users from './admin/Users';
 import PasswordActionDialog, {
@@ -392,6 +392,33 @@ export default function Admin({ meta }: { meta: Meta }) {
                 <td>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <button className="ghost-btn" onClick={() => navigate(withShare(`/a/${a.id}`))}>查看</button>
+                    <button
+                      className="ghost-btn"
+                      title={a.password_protected
+                        ? '复制含链接与访问密码的完整文案，一次发给同事'
+                        : '复制带分享码的完整链接'}
+                      onClick={async () => {
+                        const link = shareUrl(`/a/${a.id}`);
+                        let text = link;
+                        let withPw = false;
+                        if (a.password_protected) {
+                          try {
+                            // 服务端按 owner_id/admin 校验；拿不到密码时降级为纯链接
+                            const r = await api.getSharePassword(a.id);
+                            text = buildShareText(a.title, link, r.password, r.legacy);
+                            withPw = true;
+                          } catch {
+                            /* 降级为纯链接 */
+                          }
+                        }
+                        const ok = await copyText(text);
+                        setMsg(ok
+                          ? (withPw ? `已复制「${a.title}」含密码的分享文案。` : `已复制「${a.title}」的分享链接。`)
+                          : '复制失败，请检查浏览器剪贴板权限。');
+                      }}
+                    >
+                      复制分享链接
+                    </button>
                     <button
                       className={`ghost-btn${a.password_protected ? ' pw-on' : ''}`}
                       disabled={busy}

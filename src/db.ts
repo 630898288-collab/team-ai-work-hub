@@ -219,6 +219,9 @@ addColumnIfMissing('assets', 'hidden_by', "hidden_by TEXT DEFAULT ''");
 addColumnIfMissing('assets', 'password_protected', 'password_protected INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('assets', 'password_hash', 'password_hash TEXT');
 addColumnIfMissing('assets', 'password_at', 'password_at TEXT');
+// 分享文案要带密码，需能取回明文：单独用服务端密钥做 AES-GCM 加密保存，
+// 与 password_hash 并行维护。校验仍只认哈希；旧成果没有密文时无法生成带密码文案。
+addColumnIfMissing('assets', 'password_cipher', 'password_cipher TEXT');
 
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_assets_slug ON assets(slug) WHERE slug IS NOT NULL');
 // 一个账号最多一条自助令牌；管理员令牌 / env 令牌 owner_id 为空，不受此约束

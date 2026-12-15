@@ -4,7 +4,7 @@ import {
   api, clearAssetCaches, fmtDate, PasswordRequiredError,
   type Asset, type Meta, type Conversation, type PasswordGateInfo,
 } from '../api';
-import { withShare, shareUrl, copyText } from '../share';
+import { withShare, shareUrl, copyText, buildShareText } from '../share';
 import { LabelBadges } from '../components/AssetCard';
 import EmbedPreview from '../components/EmbedPreview';
 import SkillPanel from '../components/SkillPanel';
@@ -279,17 +279,32 @@ export default function Detail({ meta }: { meta: Meta }) {
         )}
         <button
           className="ghost-btn"
-          title="复制带分享码的完整链接，可直接发给同事"
+          title={asset.password_protected
+            ? '复制含链接与访问密码的完整文案，一次发给同事'
+            : '复制带分享码的完整链接，可直接发给同事'}
           onClick={async () => {
             // 只复制成果台详情页地址，绝不复制 iframe 的 /raw 直链：
             // raw 地址不带分享码，同事首次打开会看到网关的「链接不完整」403 页。
             const link = shareUrl(`/a/${asset.id}`);
-            const ok = await copyText(link);
+            let text = link;
+            let canCopyPassword = false;
+            if (asset.password_protected) {
+              try {
+                // 密码只能由创建者/管理员取回；其他访客复制纯链接（他们本来就知道密码）
+                const r = await api.getSharePassword(asset.id);
+                text = buildShareText(asset.title, link, r.password, r.legacy);
+                canCopyPassword = true;
+              } catch {
+                // 无权限取密码时降级为纯链接，不阻断复制
+              }
+            }
+            const ok = await copyText(text);
             if (!ok) {
-              window.prompt('自动复制失败，请手动复制下面的完整链接：', link);
+              window.prompt('自动复制失败，请手动复制下面的内容：', text);
               return;
             }
             setCopied(true);
+            if (canCopyPassword) setNotice('已复制含链接与访问密码的完整文案，可直接发给同事。');
             window.setTimeout(() => setCopied(false), 2000);
           }}
         >

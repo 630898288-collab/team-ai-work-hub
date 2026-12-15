@@ -379,6 +379,8 @@ export const api = {
         body: JSON.stringify({ action, password }),
       },
     ),
+  /** 取回自己成果的密码明文，仅用于拼「链接+密码」分享文案；旧数据 legacy=true */
+  getSharePassword: (id: string) => req<{ password: string | null; legacy: boolean }>(`/api/assets/${id}/password`),
   /** 前台用户自助登记外部链接（会话鉴权，发布者自动记为当前登录用户） */
   addLinkPublic: (body: Record<string, unknown>) =>
     req<{ asset: Asset; created: boolean; url: string; incomplete: string[] } & AccessPasswordResult>('/api/links', {
