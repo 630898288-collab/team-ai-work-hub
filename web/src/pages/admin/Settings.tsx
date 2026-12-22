@@ -123,6 +123,32 @@ export default function Settings() {
       <div style={hint}>显示在页头与登录页，用来一句话说明这是谁的台子、拿来干什么。</div>
 
       <div style={row}>
+        <label>英文站点名</label>
+        <div>
+          <input
+            className="text-input"
+            placeholder="Team AI Work Hub"
+            value={form['site.nameEn'] ?? ''}
+            onChange={set('site.nameEn')}
+          />
+          <div style={hint}>访客把网页切到英文时，页头与登录页显示的站名。留空使用默认英文名 Team AI Work Hub；不影响中文界面。</div>
+        </div>
+      </div>
+
+      <div style={row}>
+        <label>英文副标题</label>
+        <div>
+          <input
+            className="text-input"
+            placeholder="Team AI outputs, organized & searchable"
+            value={form['site.subtitleEn'] ?? ''}
+            onChange={set('site.subtitleEn')}
+          />
+          <div style={hint}>英文模式下的副标题；留空使用默认英文副标题。这里只翻译界面框架，不改动已上传成果的标题与内容。</div>
+        </div>
+      </div>
+
+      <div style={row}>
         <label>分享码</label>
         <div>
           <input

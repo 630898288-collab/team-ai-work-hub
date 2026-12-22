@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Routes, Route, useNavigate, Link, useLocation, Navigate } from 'react-router-dom';
 import { api, type Meta } from './api';
-import { DEFAULT_SITE, LogoIcon } from './brand';
+import { LogoIcon } from './brand';
 import { withShare, ensureShareInUrl, configureShareCode } from './share';
+import { ForceZh, LangSwitch, useLang, useT } from './i18n';
+import { siteOf } from './site';
 import Home from './pages/Home';
 import Detail from './pages/Detail';
 import Admin from './pages/Admin';
@@ -12,20 +14,17 @@ import Favorites from './pages/Favorites';
 import ChatZone from './pages/ChatZone';
 import SkillInstallModal from './pages/SkillInstallModal';
 
-export function siteOf(meta: Meta | null) {
-  return { ...DEFAULT_SITE, ...(meta?.site ?? {}) };
-}
-
 /** 固定底部导航：任何页面都能一步切到「我的收藏」 */
 function BottomNav() {
+  const T = useT();
   const location = useLocation();
   const tabs = [
-    { to: '/', label: '首页', icon: '▤' },
-    { to: '/chat', label: '精选对话', icon: '⌁' },
-    { to: '/favorites', label: '我的收藏', icon: '★' },
+    { to: '/', label: T('首页'), icon: '▤' },
+    { to: '/chat', label: T('精选对话'), icon: '⌁' },
+    { to: '/favorites', label: T('我的收藏'), icon: '★' },
   ];
   return (
-    <nav className="bottom-nav" aria-label="主导航">
+    <nav className="bottom-nav" aria-label={T('主导航')}>
       {tabs.map((t) => {
         const active = t.to === '/' ? location.pathname === '/' : location.pathname.startsWith(t.to);
         return (
@@ -40,6 +39,8 @@ function BottomNav() {
 }
 
 export default function App() {
+  const T = useT();
+  const { lang } = useLang();
   const [meta, setMeta] = useState<Meta | null>(null);
   const [err, setErr] = useState('');
   const [installOpen, setInstallOpen] = useState(false);
@@ -55,8 +56,9 @@ export default function App() {
       .catch((e: Error) => setErr(e.message));
   }, []);
 
-  // 站点名可后台配置，这里让浏览器标签页与后台设置保持一致
-  const site = siteOf(meta);
+  // 站点名可后台配置，这里让浏览器标签页与后台设置保持一致（英文模式用英文站名；后台固定中文）
+  const isAdminRoute = location.pathname.startsWith('/admin');
+  const site = siteOf(meta, isAdminRoute ? 'zh' : lang);
   useEffect(() => {
     document.title = site.name;
   }, [site.name]);
@@ -74,8 +76,8 @@ export default function App() {
     ensureShareInUrl();
   }, [location.pathname, location.search]);
 
-  if (err) return <div className="empty"><h3>服务未就绪</h3><p>{err}</p></div>;
-  if (!meta) return <div className="empty"><p>加载中…</p></div>;
+  if (err) return <div className="empty"><h3>{T('服务未就绪')}</h3><p>{err}</p></div>;
+  if (!meta) return <div className="empty"><p>{T('加载中…')}</p></div>;
 
   // 未登录：自动跳到显式的 /login（地址栏可见，把这个地址转发给同事也能直接落到登录页）。
   // 管理员仍走独立的 /admin/login（飞书没配好时也能进来配置）。
@@ -94,7 +96,13 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header meta={meta} onAuthChange={load} onInstall={() => setInstallOpen(true)} />
+      {location.pathname.startsWith('/admin') ? (
+        <ForceZh>
+          <Header meta={meta} onAuthChange={load} onInstall={() => setInstallOpen(true)} />
+        </ForceZh>
+      ) : (
+        <Header meta={meta} onAuthChange={load} onInstall={() => setInstallOpen(true)} />
+      )}
       <Routes>
         <Route path="/" element={<Home meta={meta} onInstall={() => setInstallOpen(true)} />} />
         <Route path="/login" element={<Navigate to={withShare('/')} replace />} />
@@ -104,9 +112,20 @@ export default function App() {
         <Route path="/admin/login" element={<Navigate to={withShare('/admin')} replace />} />
         <Route
           path="/admin"
-          element={meta.auth.isAdmin ? <Admin meta={meta} /> : <div className="empty"><h3>无管理权限</h3><Link to={withShare('/')}>返回首页</Link></div>}
+          element={
+            <ForceZh>
+              {meta.auth.isAdmin ? (
+                <Admin meta={meta} />
+              ) : (
+                <div className="empty">
+                  <h3>无管理权限</h3>
+                  <Link to={withShare('/')}>返回首页</Link>
+                </div>
+              )}
+            </ForceZh>
+          }
         />
-        <Route path="*" element={<div className="empty"><h3>页面不存在</h3><Link to={withShare('/')}>返回首页</Link></div>} />
+        <Route path="*" element={<div className="empty"><h3>{T('页面不存在')}</h3><Link to={withShare('/')}>{T('返回首页')}</Link></div>} />
       </Routes>
       <BottomNav />
       {installOpen && <SkillInstallModal meta={meta} onClose={() => setInstallOpen(false)} />}
@@ -115,9 +134,12 @@ export default function App() {
 }
 
 function Header({ meta, onAuthChange, onInstall }: { meta: Meta; onAuthChange: () => void; onInstall: () => void }) {
+  const T = useT();
+  const { lang } = useLang();
   const navigate = useNavigate();
   const isDetail = location.pathname.startsWith('/a/');
-  const site = siteOf(meta);
+  const isAdmin = location.pathname.startsWith('/admin');
+  const site = siteOf(meta, isAdmin ? 'zh' : lang);
   return (
     <header className="header">
       <div className="header-inner">
@@ -125,13 +147,14 @@ function Header({ meta, onAuthChange, onInstall }: { meta: Meta; onAuthChange: (
           <LogoIcon size={28} />
           <span className="logo-text">{site.name}</span>
         </Link>
-        <span className="faint small header-sub">{site.subtitle} · {meta.auth.provider === 'none' ? '免登录' : meta.auth.user?.name}</span>
+        <span className="faint small header-sub">{site.subtitle} · {meta.auth.provider === 'none' ? T('免登录') : meta.auth.user?.name}</span>
         <div className="spacer" />
-        <button className="ghost-btn header-install-btn" onClick={onInstall} title="安装成果发布 Skill，让 Agent 直接推送 HTML">
-          ⌘ 安装发布 Skill
+        {!isAdmin && <LangSwitch />}
+        <button className="ghost-btn header-install-btn" onClick={onInstall} title={T('安装成果发布 Skill，让 Agent 直接推送 HTML')}>
+          ⌘ {T('安装发布 Skill')}
         </button>
         {!isDetail && meta.auth.isAdmin && (
-          <button className="ghost-btn" onClick={() => navigate(withShare('/admin'))}>管理后台</button>
+          <button className="ghost-btn" onClick={() => navigate(withShare('/admin'))}>{T('管理后台')}</button>
         )}
         {meta.auth.provider !== 'none' && (
           <button
@@ -141,7 +164,7 @@ function Header({ meta, onAuthChange, onInstall }: { meta: Meta; onAuthChange: (
               onAuthChange();
             }}
           >
-            退出
+            {T('退出')}
           </button>
         )}
       </div>

@@ -9,6 +9,8 @@
  * 任何「复制链接」都必须复制带码的完整地址，而不是 iframe 的 /raw 直链。
  */
 
+import { getLang } from './i18n';
+
 const STORAGE_KEY = 'hub:sharecode';
 
 function readFromUrl(): string {
@@ -84,9 +86,18 @@ export function shareUrl(path: string): string {
  * 避免同事拿到一条打不开的链接而不知道原因。
  */
 export function buildShareText(title: string, link: string, password: string | null, legacy?: boolean): string {
-  const head = `【${title || '成果分享'}】${link}`;
-  if (password) return `${head}\n访问密码：${password}\n打开链接后输入密码即可查看。`;
-  if (legacy) return `${head}\n（该成果为旧格式加密，请联系发布者重置密码后重新分享。）`;
+  const en = getLang() === 'en';
+  const head = en ? `[${title || 'Shared resource'}] ${link}` : `【${title || '成果分享'}】${link}`;
+  if (password) {
+    return en
+      ? `${head}\nPassword: ${password}\nOpen the link and enter the password to view.`
+      : `${head}\n访问密码：${password}\n打开链接后输入密码即可查看。`;
+  }
+  if (legacy) {
+    return en
+      ? `${head}\n(Legacy encrypted item — ask the publisher to reset the password and share again.)`
+      : `${head}\n（该成果为旧格式加密，请联系发布者重置密码后重新分享。）`;
+  }
   return head;
 }
 

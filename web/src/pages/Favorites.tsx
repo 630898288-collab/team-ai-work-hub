@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type Asset, type Meta } from '../api';
 import { withShare } from '../share';
+import { useT } from '../i18n';
 import AssetCard from '../components/AssetCard';
 
 /** 与首页保持一致的瀑布流列数 */
@@ -13,6 +14,7 @@ function columnCount() {
 
 /** 底部导航「我的收藏」落地页：只看当前用户自己收藏的成果 */
 export default function Favorites({ meta }: { meta: Meta }) {
+  const T = useT();
   const navigate = useNavigate();
   const [items, setItems] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,22 +57,22 @@ export default function Favorites({ meta }: { meta: Meta }) {
   return (
     <div className="content">
       <div className="section-head">
-        <h2>我的收藏</h2>
-        <span className="hint">{items.length} 条 · 只有你自己能看到</span>
+        <h2>{T('我的收藏')}</h2>
+        <span className="hint">{T('{n} 条 · 只有你自己能看到', { n: items.length })}</span>
         <div className="spacer" />
         <button className="ghost-btn" onClick={load} disabled={loading}>
-          {loading ? '加载中…' : '刷新'}
+          {loading ? T('加载中…') : T('刷新')}
         </button>
-        <button className="ghost-btn" onClick={() => navigate(withShare('/'))}>返回首页</button>
+        <button className="ghost-btn" onClick={() => navigate(withShare('/'))}>{T('返回首页')}</button>
       </div>
 
       {err && <div className="alert">{err}</div>}
-      {loading && items.length === 0 && <p className="muted">加载中…</p>}
+      {loading && items.length === 0 && <p className="muted">{T('加载中…')}</p>}
       {!loading && items.length === 0 && (
         <div className="empty">
-          <h3>还没有收藏</h3>
-          <p>在首页或详情页点卡片右上角的 ☆，就能把成果收进来；再点一次 ★ 可取消。</p>
-          <p><Link to={withShare('/')}>返回首页看看 →</Link></p>
+          <h3>{T('还没有收藏')}</h3>
+          <p>{T('在首页或详情页点卡片右上角的 ☆，就能把成果收进来；再点一次 ★ 可取消。')}</p>
+          <p><Link to={withShare('/')}>{T('返回首页看看 →')}</Link></p>
         </div>
       )}
 

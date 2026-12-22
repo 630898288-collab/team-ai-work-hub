@@ -2,14 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, clearAssetCaches, type Asset, type Meta } from '../api';
 import { withShare } from '../share';
+import { useLang, useT, typeLabel } from '../i18n';
 import AssetCard from '../components/AssetCard';
 import UploadModal from './UploadModal';
 
-const LABEL_TITLE: Record<string, string> = {
-  featured: '精华成果',
-  hot: '近期热门',
-  many_favorites: '多人收藏',
-};
+const labelTitle = (k: string, T: (s: string) => string) =>
+  k === 'featured' ? T('精华成果') : k === 'hot' ? T('近期热门') : k === 'many_favorites' ? T('多人收藏') : k;
+
+/** 供给子组件使用的类型标签：英文模式优先映射英文名 */
+function useRendererLabel(meta: Meta) {
+  const { lang } = useLang();
+  return (type: string) => typeLabel(type, lang, meta.renderers.find((r) => r.type === type)?.label ?? type);
+}
 
 const PAGE_SIZE = 12;
 const CACHE_TTL = 5 * 60 * 1000;
@@ -35,6 +39,7 @@ function TopicFilter({
   onToggle: (t: string) => void;
   onClear: () => void;
 }) {
+  const T = useT();
   const [expanded, setExpanded] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const chipsRef = useRef<HTMLDivElement>(null);
@@ -69,18 +74,18 @@ function TopicFilter({
   return (
     <div className="tag-filter">
       <div className="tag-filter-head">
-        <span className="small faint">按主题筛选</span>
-        <span className="small faint">· 可单选，也可多选（命中任一即显示）</span>
-        {!expanded && hasMore && <span className="small faint">· 默认只显示两行</span>}
+        <span className="small faint">{T('按主题筛选')}</span>
+        <span className="small faint">{T('· 可单选，也可多选（命中任一即显示）')}</span>
+        {!expanded && hasMore && <span className="small faint">{T('· 默认只显示两行')}</span>}
         {selected.length > 0 && (
           <button className="ghost-btn" style={{ padding: '3px 10px' }} onClick={onClear}>
-            清除已选 {selected.length} 个
+            {T('清除已选 {n} 个', { n: selected.length })}
           </button>
         )}
       </div>
       <div ref={chipsRef} className={`chips${expanded ? '' : ' clamp-2'}`}>
         <span className={`chip ${selected.length === 0 ? 'active' : ''}`} onClick={onClear}>
-          全部分类
+          {T('全部分类')}
         </span>
         {ordered.map(([t, n]) => (
           <span
@@ -99,7 +104,7 @@ function TopicFilter({
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
         >
-          {expanded ? '收起标签 ▲' : `展开全部 ${topics.length} 个标签 ▼`}
+          {expanded ? T('收起标签 ▲') : T('展开全部 {n} 个标签 ▼', { n: topics.length })}
         </button>
       )}
     </div>
@@ -137,6 +142,7 @@ function columnCount() {
 
 export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () => void }) {
   const navigate = useNavigate();
+  const T = useT();
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [type, setType] = useState('');
@@ -278,7 +284,7 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
       }
     } catch {
       // 网络失败时保留 hasMore，让「点击重试 / 继续下拉」都能恢复，不会永久卡死
-      setLoadError('加载失败，可能是网络不稳定，请点下方按钮重试');
+      setLoadError(T('加载失败，可能是网络不稳定，请点下方按钮重试'));
     } finally {
       busyRef.current = false;
       setLoadingMore(false);
@@ -286,7 +292,7 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
       // 就不会再触发。这里主动补一次检查，保证短卡片 / 大屏也能连续自动加载。
       if (keepGoing) requestAnimationFrame(checkSentinel);
     }
-  }, [params, cacheKey, checkSentinel]);
+  }, [params, cacheKey, checkSentinel, T]);
   loadMoreRef.current = loadMore;
 
   // 哨兵是条件渲染的：列表为空时它不在 DOM 里，必须在它出现后重新 observe
@@ -331,7 +337,7 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
     return b;
   }, [items, cols]);
 
-  const rendererLabel = (t: string) => meta.renderers.find((r) => r.type === t)?.label ?? t;
+  const rendererLabel = useRendererLabel(meta);
   const hasFilter = Boolean(type || topics.length || author || debounced || label);
   const rules = meta.rules;
   const rulesOn = rules?.enabled ?? true;
@@ -378,25 +384,25 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
     <>
       <div className="hero">
         <div className="hero-inner">
-          <h1>找到你要的那份成果</h1>
-          <p>搜索、按主题浏览，或直接点开最近更新。不知道叫什么也能搜——试试描述它的用途。</p>
+          <h1>{T('找到你要的那份成果')}</h1>
+          <p>{T('搜索、按主题浏览，或直接点开最近更新。不知道叫什么也能搜——试试描述它的用途。')}</p>
           <div className="searchbar">
             <span className="search-icon">⌕</span>
             <input
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="搜主题、用途、关键词，例如：用户访谈、竞品分析、复盘、看板"
+              placeholder={T('搜主题、用途、关键词，例如：用户访谈、竞品分析、复盘、看板')}
             />
             {q && (
               <button className="ghost-btn" onClick={() => setQ('')} style={{ padding: '4px 10px' }}>
-                清空
+                {T('清空')}
               </button>
             )}
           </div>
 
           <div className="chips">
-            <span className={`chip ${!type ? 'active' : ''}`} onClick={() => setType('')}>全部</span>
+            <span className={`chip ${!type ? 'active' : ''}`} onClick={() => setType('')}>{T('全部')}</span>
             {(facets?.types ?? []).map(([t, n]) => (
               <span key={t} className={`chip ${type === t ? 'active' : ''}`} onClick={() => setType(type === t ? '' : t)}>
                 {rendererLabel(t)}
@@ -407,15 +413,15 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
 
           <div className="filters">
             <select value={author} onChange={(e) => setAuthor(e.target.value)}>
-              <option value="">全部作者</option>
+              <option value="">{T('全部作者')}</option>
               {(facets?.authors ?? []).map((a) => (
                 <option key={a} value={a}>{a}</option>
               ))}
             </select>
             <select value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="recent">最近更新</option>
-              <option value="hot">最多查看</option>
-              <option value="relevance">相关度</option>
+              <option value="recent">{T('最近更新')}</option>
+              <option value="hot">{T('最多查看')}</option>
+              <option value="relevance">{T('相关度')}</option>
             </select>
             {hasFilter && (
               <button
@@ -428,7 +434,7 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
                   setLabel('');
                 }}
               >
-                重置筛选
+                {T('重置筛选')}
               </button>
             )}
           </div>
@@ -436,20 +442,24 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
           {/* 系统标签快捷筛选：精华由管理员加精，其余两项由规则自动判定 */}
           <div className="tag-filter quick-filter">
             <div className="tag-filter-head">
-              <span className="small faint">快捷筛选</span>
+              <span className="small faint">{T('快捷筛选')}</span>
               <span className="small faint">
                 {rulesOn
-                  ? `· 近 ${rules?.hotDays ?? 7} 天浏览 > ${rules?.hotViews ?? 30} 人自动标「近期热门」；收藏 > ${rules?.favoriteCount ?? 10} 人自动标「多人收藏」`
-                  : '· 自动标签规则已关闭，仅可筛选精华'}
+                  ? T('· 近 {days} 天浏览 > {views} 人自动标「近期热门」；收藏 > {fav} 人自动标「多人收藏」', {
+                      days: rules?.hotDays ?? 7,
+                      views: rules?.hotViews ?? 30,
+                      fav: rules?.favoriteCount ?? 10,
+                    })
+                  : T('· 自动标签规则已关闭，仅可筛选精华')}
               </span>
             </div>
             <div className="chips">
-              <span className={`chip ${!label ? 'active' : ''}`} onClick={() => setLabel('')}>全部</span>
+              <span className={`chip ${!label ? 'active' : ''}`} onClick={() => setLabel('')}>{T('全部')}</span>
               <span
                 className={`chip ${label === 'featured' ? 'active' : ''}`}
                 onClick={() => setLabel(label === 'featured' ? '' : 'featured')}
               >
-                精华
+                {T('精华')}
               </span>
               {rulesOn && (
                 <>
@@ -457,19 +467,19 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
                     className={`chip ${label === 'hot' ? 'active' : ''}`}
                     onClick={() => setLabel(label === 'hot' ? '' : 'hot')}
                   >
-                    近期热门
+                    {T('近期热门')}
                   </span>
                   <span
                     className={`chip ${label === 'many_favorites' ? 'active' : ''}`}
                     onClick={() => setLabel(label === 'many_favorites' ? '' : 'many_favorites')}
                   >
-                    多人收藏
+                    {T('多人收藏')}
                   </span>
                 </>
               )}
               {label && (
                 <button className="ghost-btn" style={{ padding: '3px 10px' }} onClick={() => setLabel('')}>
-                  清除「{LABEL_TITLE[label]}」
+                  {T('清除「{label}」', { label: labelTitle(label, T) })}
                 </button>
               )}
             </div>
@@ -492,39 +502,39 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
         <div className="zone-banner">
           <span className="zone-banner-icon">⌁</span>
           <div className="zone-banner-text">
-            <b>精选对话 · 人和 AI 的高质量碰撞</b>
+            <b>{T('精选对话 · 人和 AI 的高质量碰撞')}</b>
             <span>
-              按统一模板整理的聊天记录：背景与目的、过程中的分歧与推翻、最终策略与决策，以及一张思考脉络导图。
+              {T('按统一模板整理的聊天记录：背景与目的、过程中的分歧与推翻、最终策略与决策，以及一张思考脉络导图。')}
               {(() => {
                 const n = facets?.types?.find(([t]) => t === 'chat')?.[1] ?? 0;
-                return n ? ` 已有 ${n} 篇。` : '';
+                return n ? T(' 已有 {n} 篇。', { n }) : '';
               })()}
             </span>
           </div>
-          <button className="primary-btn" onClick={() => navigate(withShare('/chat'))}>进入分区 →</button>
+          <button className="primary-btn" onClick={() => navigate(withShare('/chat'))}>{T('进入分区 →')}</button>
         </div>
 
         <div className="section-head">
-          <h2>{debounced ? '搜索结果' : label ? LABEL_TITLE[label] : '最新成果'}</h2>
+          <h2>{debounced ? T('搜索结果') : label ? labelTitle(label, T) : T('最新成果')}</h2>
           <span className="hint">
-            {total} 条成果{topics.length ? ` · 已选 ${topics.length} 个分类` : ''}
-            {label ? ` · ${LABEL_TITLE[label]}` : ''}
+            {T('{total} 条成果', { total })}{topics.length ? T(' · 已选 {n} 个分类', { n: topics.length }) : ''}
+            {label ? ` · ${labelTitle(label, T)}` : ''}
           </span>
           <div className="spacer" />
-          <button className="ghost-btn" onClick={refresh} disabled={loading}>刷新</button>
-          <button className="ghost-btn" onClick={onInstall}>⌘ 安装发布 Skill</button>
-          <button className="primary-btn" onClick={() => setUploadOpen(true)}>+ 发布成果</button>
+          <button className="ghost-btn" onClick={refresh} disabled={loading}>{T('刷新')}</button>
+          <button className="ghost-btn" onClick={onInstall}>⌘ {T('安装发布 Skill')}</button>
+          <button className="primary-btn" onClick={() => setUploadOpen(true)}>+ {T('发布成果')}</button>
         </div>
 
-        {loading && items.length === 0 && <p className="muted">加载中…</p>}
+        {loading && items.length === 0 && <p className="muted">{T('加载中…')}</p>}
 
         {!loading && items.length === 0 && (
           <div className="empty">
-            <h3>{debounced ? '没找到' : '还没有任何成果'}</h3>
+            <h3>{debounced ? T('没找到') : T('还没有任何成果')}</h3>
             <p>
               {debounced
-                ? '试试更口语的说法，或只输入两三个字。'
-                : '点右上角「发布成果」上传文件、登记外部链接，或让 Agent 用 Skill 推送。'}
+                ? T('试试更口语的说法，或只输入两三个字。')
+                : T('点右上角「发布成果」上传文件、登记外部链接，或让 Agent 用 Skill 推送。')}
             </p>
           </div>
         )}
@@ -549,26 +559,26 @@ export default function Home({ meta, onInstall }: { meta: Meta; onInstall: () =>
             </div>
             <div ref={sentinelRef} className="load-more">
               {loadingMore ? (
-                <span className="load-more-status">正在加载下一批…</span>
+                <span className="load-more-status">{T('正在加载下一批…')}</span>
               ) : loadError ? (
                 <>
                   <span className="load-more-error">{loadError}</span>
                   <button className="load-more-btn" onClick={() => void loadMore()}>
-                    重试加载
+                    {T('重试加载')}
                   </button>
-                  <span className="load-more-hint">已显示 {items.length} / {total} 条</span>
+                  <span className="load-more-hint">{T('已显示 {shown} / {total} 条', { shown: items.length, total })}</span>
                 </>
               ) : hasMore ? (
                 <>
                   <button className="load-more-btn" onClick={() => void loadMore()}>
-                    加载更多
+                    {T('加载更多')}
                   </button>
                   <span className="load-more-hint">
-                    已显示 {items.length} / {total} 条 · 继续往下滚动也会自动加载
+                    {T('已显示 {shown} / {total} 条 · 继续往下滚动也会自动加载', { shown: items.length, total })}
                   </span>
                 </>
               ) : (
-                <span className="load-more-status">已全部加载（{items.length} 条）</span>
+                <span className="load-more-status">{T('已全部加载（{n} 条）', { n: items.length })}</span>
               )}
             </div>
           </>

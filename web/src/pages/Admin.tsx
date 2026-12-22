@@ -586,6 +586,7 @@ export default function Admin({ meta }: { meta: Meta }) {
 
       {editing && <EditModal asset={editing} onClose={() => setEditing(null)} onSaved={reload} />}
       <PasswordActionDialog
+        fixedLang="zh"
         target={pwTarget}
         runAction={(id, action) => api.setAssetPassword(id, action)}
         onDone={(r: PasswordActionResult) => {

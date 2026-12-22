@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { Conversation, ConversationNode } from '../api';
+import { useLang, useT } from '../i18n';
 
 /**
  * 精选对话的标准版式：6 个区块的顺序与标题对所有人固定。
@@ -29,6 +30,7 @@ const KIND_COLOR: Record<ConversationNode['kind'], string> = {
   decision: '#185fa5',
 };
 
+/** 节点类型的中文原文 key，由 T() 翻译 */
 const KIND_LABEL: Record<ConversationNode['kind'], string> = {
   start: '起点',
   question: '质疑',
@@ -41,16 +43,18 @@ function cut(s: string, n: number) {
 }
 
 function Field({ label, value, accent }: { label: string; value: string; accent?: string }) {
+  const T = useT();
   const empty = !value.trim();
   return (
     <div className="cv-field" style={accent ? { borderLeftColor: accent } : undefined}>
       <span className="cv-field-label">{label}</span>
-      <span className={`cv-field-value${empty ? ' cv-is-empty' : ''}`}>{empty ? '本次对话未记录' : value}</span>
+      <span className={`cv-field-value${empty ? ' cv-is-empty' : ''}`}>{empty ? T('本次对话未记录') : value}</span>
     </div>
   );
 }
 
 function Items({ label, items, accent }: { label: string; items: string[]; accent?: string }) {
+  const T = useT();
   return (
     <div className="cv-group">
       <div className="cv-group-label">{label}</div>
@@ -61,7 +65,7 @@ function Items({ label, items, accent }: { label: string; items: string[]; accen
           ))}
         </ul>
       ) : (
-        <div className="cv-empty-field">本次对话未记录</div>
+        <div className="cv-empty-field">{T('本次对话未记录')}</div>
       )}
     </div>
   );
@@ -84,6 +88,7 @@ function Block({
 
 /** 思维链：节点按每行 3 个折行，跨行用折线连接；点击节点看这一轮的完整碰撞明细 */
 function MindChain({ nodes }: { nodes: ConversationNode[] }) {
+  const T = useT();
   const [selected, setSelected] = useState(0);
   const W = 190;
   const H = 76;
@@ -102,7 +107,7 @@ function MindChain({ nodes }: { nodes: ConversationNode[] }) {
 
   return (
     <div className="cv-chain">
-      <svg viewBox={`0 0 680 ${height}`} width="100%" role="img" aria-label="本次对话的思考脉络，点击节点查看每一轮人与 AI 的碰撞">
+      <svg viewBox={`0 0 680 ${height}`} width="100%" role="img" aria-label={T('本次对话的思考脉络，点击节点查看每一轮人与 AI 的碰撞')}>
         <defs>
           <marker id="cv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" strokeWidth="1.5" strokeLinecap="round" />
@@ -131,7 +136,7 @@ function MindChain({ nodes }: { nodes: ConversationNode[] }) {
                 fill={on ? '#eef5fb' : 'var(--surface)'} stroke={color} strokeWidth={on ? 1.6 : 0.8} />
               <rect x={x(i) + 12} y={y(i) + 12} width={28} height={16} rx={4} fill={color} opacity={on ? 1 : 0.75} />
               <text x={x(i) + 26} y={y(i) + 20} textAnchor="middle" fontSize="10" fill="#fff" dominantBaseline="central">
-                {KIND_LABEL[n.kind]}
+                {T(KIND_LABEL[n.kind])}
               </text>
               <text x={x(i) + 12} y={y(i) + 43} fontSize="13" fontWeight="500" fill="var(--text)" dominantBaseline="central">
                 {cut(n.stage, 12)}
@@ -146,14 +151,14 @@ function MindChain({ nodes }: { nodes: ConversationNode[] }) {
       {active && (
         <div className="cv-node-detail">
           <div className="cv-node-detail-head">
-            <span className="cv-node-index">节点 {selected + 1} / {nodes.length}</span>
+            <span className="cv-node-index">{T('节点 {i} / {n}', { i: selected + 1, n: nodes.length })}</span>
             <b>{active.stage}</b>
-            <span className="cv-hint">点导图上的其它节点可切换</span>
+            <span className="cv-hint">{T('点导图上的其它节点可切换')}</span>
           </div>
-          <Field label="触发问题" value={active.trigger} />
-          <Field label="人的质疑 / 补充" value={active.humanPush} accent="#ba7517" />
-          <Field label="AI 的回应" value={active.aiResponse} />
-          <Field label="转向结果" value={active.turn} accent="#185fa5" />
+          <Field label={T('触发问题')} value={active.trigger} />
+          <Field label={T('人的质疑 / 补充')} value={active.humanPush} accent="#ba7517" />
+          <Field label={T('AI 的回应')} value={active.aiResponse} />
+          <Field label={T('转向结果')} value={active.turn} accent="#185fa5" />
         </div>
       )}
     </div>
@@ -161,12 +166,14 @@ function MindChain({ nodes }: { nodes: ConversationNode[] }) {
 }
 
 export default function ConversationView({ data, title, author, updatedAt }: Props) {
+  const T = useT();
+  const { lang } = useLang();
   if (!data) {
     return (
       <div className="cv-scroll">
         <div className="cv-missing">
-          <h3>这条精选对话的结构数据缺失</h3>
-          <p>精选对话需要由发布 Skill 按标准模板提交。请联系发布者用同一 slug 重新发布一次。</p>
+          <h3>{T('这条精选对话的结构数据缺失')}</h3>
+          <p>{T('精选对话需要由发布 Skill 按标准模板提交。请联系发布者用同一 slug 重新发布一次。')}</p>
         </div>
       </div>
     );
@@ -178,7 +185,7 @@ export default function ConversationView({ data, title, author, updatedAt }: Pro
     c.meta.date || updatedAt,
     c.meta.model,
     c.meta.domain,
-    c.meta.turns ? `${c.meta.turns} 轮对话` : '',
+    c.meta.turns ? T('{n} 轮对话', { n: c.meta.turns }) : '',
   ].filter(Boolean);
 
   const go = (no: string) => {
@@ -189,85 +196,85 @@ export default function ConversationView({ data, title, author, updatedAt }: Pro
     <div className="cv-scroll">
       <div className="cv-wrap">
         <div className="cv-head">
-          <div className="cv-kicker">精选对话 · 固定结构</div>
+          <div className="cv-kicker">{T('精选对话 · 固定结构')}</div>
           <h2>{title}</h2>
           <div className="cv-headline">{c.headline}</div>
           {metaBits.length > 0 && <div className="cv-meta">{metaBits.join(' · ')}</div>}
         </div>
 
-        <nav className="cv-nav" aria-label="区块导航">
+        <nav className="cv-nav" aria-label={T('区块导航')}>
           {BLOCKS.map(([no, label]) => (
-            <button key={no} className="ghost-btn" onClick={() => go(no)}>{no} {label}</button>
+            <button key={no} className="ghost-btn" onClick={() => go(no)}>{no} {T(label)}</button>
           ))}
         </nav>
 
-        <Block no="01" title="为什么聊" hint="交代起点，先看清当时到底想解决什么">
+        <Block no="01" title={T('为什么聊')} hint={T('交代起点，先看清当时到底想解决什么')}>
           <div className="cv-grid-3">
-            <Field label="背景" value={c.why.background} />
-            <Field label="要解决的问题" value={c.why.question} accent="#185fa5" />
-            <Field label="起点假设" value={c.why.initialAssumption} />
+            <Field label={T('背景')} value={c.why.background} />
+            <Field label={T('要解决的问题')} value={c.why.question} accent="#185fa5" />
+            <Field label={T('起点假设')} value={c.why.initialAssumption} />
           </div>
         </Block>
 
-        <Block no="02" title="思维链导图" hint="由脉络节点自动生成，点击节点看每一轮的碰撞">
+        <Block no="02" title={T('思维链导图')} hint={T('由脉络节点自动生成，点击节点看每一轮的碰撞')}>
           <MindChain nodes={c.sparks.nodes} />
           {c.sparks.overturned.length > 0 && (
             <div className="cv-denied">
-              <span className="cv-denied-label">被否路径</span>
+              <span className="cv-denied-label">{T('被否路径')}</span>
               {c.sparks.overturned.map((s, i) => <span key={i} className="cv-denied-item">{s}</span>)}
             </div>
           )}
         </Block>
 
-        <Block no="03" title="碰撞火花" hint="核心区：记录的不是一问一答，而是每一次认知变化">
-          <Items label="关键分歧" items={c.sparks.disagreements} accent="#ba7517" />
-          <Items label="被推翻的假设" items={c.sparks.overturned} accent="#ba7517" />
-          <Items label="新洞见" items={c.sparks.insights} accent="#0f766e" />
+        <Block no="03" title={T('碰撞火花')} hint={T('核心区：记录的不是一问一答，而是每一次认知变化')}>
+          <Items label={T('关键分歧')} items={c.sparks.disagreements} accent="#ba7517" />
+          <Items label={T('被推翻的假设')} items={c.sparks.overturned} accent="#ba7517" />
+          <Items label={T('新洞见')} items={c.sparks.insights} accent="#0f766e" />
           <div className="cv-group">
-            <div className="cv-group-label">迭代轨迹</div>
+            <div className="cv-group-label">{T('迭代轨迹')}</div>
             {c.sparks.iterations.length ? (
               <ul className="cv-list">
                 {c.sparks.iterations.map((it, i) => (
                   <li key={i}>
-                    <b>{it.from}</b> → <b>{it.to}</b>{it.reason ? `：${it.reason}` : ''}
+                    <b>{it.from}</b> → <b>{it.to}</b>{it.reason ? `${lang === 'en' ? ': ' : '：'}${it.reason}` : ''}
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="cv-empty-field">本次对话未记录</div>
+              <div className="cv-empty-field">{T('本次对话未记录')}</div>
             )}
           </div>
         </Block>
 
-        <Block no="04" title="聊出了什么" hint="可落地产出，以及诚实保留的未决问题">
-          <Field label="最终策略 / 方案" value={c.outcome.strategy} accent="#185fa5" />
+        <Block no="04" title={T('聊出了什么')} hint={T('可落地产出，以及诚实保留的未决问题')}>
+          <Field label={T('最终策略 / 方案')} value={c.outcome.strategy} accent="#185fa5" />
           <div className="cv-grid-2">
-            <Items label="关键结论" items={c.outcome.conclusions} accent="#0f766e" />
-            <Items label="已定决策" items={c.outcome.decisions} accent="#185fa5" />
+            <Items label={T('关键结论')} items={c.outcome.conclusions} accent="#0f766e" />
+            <Items label={T('已定决策')} items={c.outcome.decisions} accent="#185fa5" />
           </div>
-          <Items label="未决问题" items={c.outcome.openQuestions} accent="#ba7517" />
+          <Items label={T('未决问题')} items={c.outcome.openQuestions} accent="#ba7517" />
         </Block>
 
-        <Block no="05" title="可带走" hint="能直接复用的东西">
+        <Block no="05" title={T('可带走')} hint={T('能直接复用的东西')}>
           <div className="cv-grid-3">
-            <Items label="金句" items={c.takeaways.quotes} />
-            <Items label="可复用框架" items={c.takeaways.frameworks} />
-            <Items label="提示词" items={c.takeaways.prompts} />
+            <Items label={T('金句')} items={c.takeaways.quotes} />
+            <Items label={T('可复用框架')} items={c.takeaways.frameworks} />
+            <Items label={T('提示词')} items={c.takeaways.prompts} />
           </div>
         </Block>
 
-        <Block no="06" title="原始摘录" hint="默认只放人工勾选过的脱敏原话，不上传对话全文">
+        <Block no="06" title={T('原始摘录')} hint={T('默认只放人工勾选过的脱敏原话，不上传对话全文')}>
           {c.excerpts.length ? (
             <div className="cv-excerpts">
               {c.excerpts.map((e, i) => (
                 <div key={i} className={`cv-excerpt ${e.role}`}>
-                  <span className="cv-excerpt-role">{e.role === 'ai' ? 'AI' : '人'}</span>
+                  <span className="cv-excerpt-role">{e.role === 'ai' ? 'AI' : T('人')}</span>
                   <span>{e.text}</span>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="cv-empty-field">本次对话未附原话摘录</div>
+            <div className="cv-empty-field">{T('本次对话未附原话摘录')}</div>
           )}
         </Block>
       </div>

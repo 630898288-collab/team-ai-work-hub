@@ -5,6 +5,7 @@ import {
   type Asset, type Meta, type Conversation, type PasswordGateInfo,
 } from '../api';
 import { withShare, shareUrl, copyText, buildShareText } from '../share';
+import { freshnessLabel, typeLabel, useLang, useT } from '../i18n';
 import { LabelBadges } from '../components/AssetCard';
 import EmbedPreview from '../components/EmbedPreview';
 import SkillPanel from '../components/SkillPanel';
@@ -44,6 +45,8 @@ function readConversation(metadata: unknown): Conversation | null {
 }
 
 export default function Detail({ meta }: { meta: Meta }) {
+  const T = useT();
+  const { lang } = useLang();
   const { id } = useParams();
   const navigate = useNavigate();
   const [asset, setAsset] = useState<Asset | null>(null);
@@ -121,8 +124,8 @@ export default function Detail({ meta }: { meta: Meta }) {
       />
     );
   }
-  if (err) return <div className="empty"><h3>加载失败</h3><p>{err}</p><Link to={withShare('/')}>返回</Link></div>;
-  if (!asset) return <div className="empty"><p>加载中…</p></div>;
+  if (err) return <div className="empty"><h3>{T('加载失败')}</h3><p>{err}</p><Link to={withShare('/')}>{T('返回')}</Link></div>;
+  if (!asset) return <div className="empty"><p>{T('加载中…')}</p></div>;
 
   const def = meta.renderers.find((r) => r.type === asset.type);
   const url = asset.preview_url ?? '';
@@ -147,14 +150,14 @@ export default function Detail({ meta }: { meta: Meta }) {
   /** 软删除：只让归属账号/管理员操作，二次确认后清缓存并返回首页 */
   const doDelete = async () => {
     if (delBusy) return;
-    if (!confirm(`删除「${asset.title}」？\n\n前台将不再显示；成果内容、历史版本与记录仍保留在后台，管理员可随时恢复。`)) return;
+    if (!confirm(T('删除「{title}」？\n\n前台将不再显示；成果内容、历史版本与记录仍保留在后台，管理员可随时恢复。', { title: asset.title }))) return;
     setDelBusy(true);
     try {
       await api.deleteMine(asset.id);
       clearAssetCaches();
       navigate(withShare('/'));
     } catch (e: any) {
-      setNotice(`删除失败：${e?.message ?? e}`);
+      setNotice(T('删除失败：{msg}', { msg: e?.message ?? e }));
     } finally {
       setDelBusy(false);
     }
@@ -168,9 +171,9 @@ export default function Detail({ meta }: { meta: Meta }) {
       const r = await api.setHidden(asset.id, false);
       setAsset(r.asset);
       clearAssetCaches();
-      setNotice('已取消隐藏，前台重新可见。');
+      setNotice(T('已取消隐藏，前台重新可见。'));
     } catch (e: any) {
-      setNotice(`取消隐藏失败：${e?.message ?? e}`);
+      setNotice(T('取消隐藏失败：{msg}', { msg: e?.message ?? e }));
     } finally {
       setHideBusy(false);
     }
@@ -193,9 +196,9 @@ export default function Detail({ meta }: { meta: Meta }) {
       const r = await api.restore(asset.id);
       setAsset(r.asset);
       clearAssetCaches();
-      setNotice('已恢复，前台重新可见。');
+      setNotice(T('已恢复，前台重新可见。'));
     } catch (e: any) {
-      setNotice(`恢复失败：${e?.message ?? e}`);
+      setNotice(T('恢复失败：{msg}', { msg: e?.message ?? e }));
     } finally {
       setRestoreBusy(false);
     }
@@ -205,10 +208,13 @@ export default function Detail({ meta }: { meta: Meta }) {
     <div className="detail">
       {asset.deleted_at && (
         <div className="banner danger">
-          该成果已被 <b>{asset.deleted_by || '未知用户'}</b> 于 {fmtDate(asset.deleted_at)} 删除，前台不可见；内容与记录仍完整保留。
+          {T('该成果已被 {user} 于 {date} 删除，前台不可见；内容与记录仍完整保留。', {
+            user: asset.deleted_by || T('未知用户'),
+            date: fmtDate(asset.deleted_at),
+          })}
           {meta.auth.isAdmin && (
             <button className="ghost-btn" style={{ marginLeft: 10 }} disabled={restoreBusy} onClick={doRestore}>
-              恢复
+              {T('恢复')}
             </button>
           )}
         </div>
@@ -216,44 +222,51 @@ export default function Detail({ meta }: { meta: Meta }) {
       {/* hidden 是数据库里的 0/1 数字，必须先转布尔：否则 0 会被 React 当成文本渲染到页面顶部 */}
       {!!asset.hidden && (
         <div className="banner hidden-banner">
-          该成果已被管理员隐藏（{asset.hidden_by || '管理员'}{asset.hidden_at ? ` · ${fmtDate(asset.hidden_at)}` : ''}），
-          <b>前台不显示</b>；内容、文件、版本与浏览收藏记录完整保留。
+          {T('该成果已被管理员隐藏（{meta}）；前台不显示；内容、文件、版本与浏览收藏记录完整保留。', {
+            meta: `${asset.hidden_by || T('管理员')}${asset.hidden_at ? ` · ${fmtDate(asset.hidden_at)}` : ''}`,
+          })}
           {meta.auth.isAdmin && (
             <button className="ghost-btn" style={{ marginLeft: 10 }} disabled={hideBusy} onClick={doUnhide}>
-              取消隐藏
+              {T('取消隐藏')}
             </button>
           )}
         </div>
       )}
       {notice && <div className="banner info">{notice}</div>}
       <div className="detail-bar">
-        <button className="ghost-btn" onClick={() => navigate(withShare('/'))}>← 返回</button>
+        <button className="ghost-btn" onClick={() => navigate(withShare('/'))}>← {T('返回')}</button>
         <button
           className="ghost-btn side-toggle"
           onClick={toggleSide}
-          title={sideOpen ? '收起左侧信息栏，给预览让出宽度' : '展开左侧信息栏'}
+          title={sideOpen ? T('收起左侧信息栏，给预览让出宽度') : T('展开左侧信息栏')}
           aria-expanded={sideOpen}
         >
           <SidebarIcon collapsed={!sideOpen} />
-          {sideOpen ? '收起信息栏' : '展开信息栏'}
+          {sideOpen ? T('收起信息栏') : T('展开信息栏')}
         </button>
         <span className="detail-title">{asset.title}</span>
         <LabelBadges labels={asset.labels} pinned={asset.pinned} />
         <span
           className="view-pill"
-          title={`今日 ${asset.today_views ?? 0} 次 · 近 ${meta.rules?.hotDays ?? 7} 天 ${asset.recent_views ?? 0} 人看过（含未登录访问）`}
+          title={T('今日 {today} 次 · 近 {days} 天 {recent} 人看过（含未登录访问）', {
+            today: asset.today_views ?? 0,
+            days: meta.rules?.hotDays ?? 7,
+            recent: asset.recent_views ?? 0,
+          })}
         >
-          👁 {asset.view_count} 次浏览
+          👁 {T('{n} 次浏览', { n: asset.view_count })}
         </span>
-        <span className="type-badge" style={{ background: def?.color ?? '#64748b' }}>{def?.label ?? asset.type}</span>
+        <span className="type-badge" style={{ background: def?.color ?? '#64748b' }}>
+          {typeLabel(asset.type, lang, def?.label ?? asset.type)}
+        </span>
         {!!asset.password_protected && (
-          <span className="lock-badge" title="详情页、新窗口直链与下载都需要输入访问密码">🔒 密码访问</span>
+          <span className="lock-badge" title={T('详情页、新窗口直链与下载都需要输入访问密码')}>🔒 {T('密码访问')}</span>
         )}
         <div className="spacer" />
         <button
           className={`ghost-btn fav-detail-btn${asset.favorited ? ' on' : ''}`}
           disabled={favBusy}
-          title={`${asset.favorite_count ?? 0} 人收藏`}
+          title={T('{n} 人收藏', { n: asset.favorite_count ?? 0 })}
           onClick={async () => {
             if (favBusy) return;
             setFavBusy(true);
@@ -267,21 +280,21 @@ export default function Detail({ meta }: { meta: Meta }) {
             }
           }}
         >
-          {asset.favorited ? '★ 已收藏' : '☆ 收藏'}
+          {asset.favorited ? `★ ${T('已收藏')}` : `☆ ${T('收藏')}`}
         </button>
         {isSkill ? (
           skillRepo && (
-            <a className="ghost-btn" href={skillRepo} target="_blank" rel="noreferrer">查看来源 ↗</a>
+            <a className="ghost-btn" href={skillRepo} target="_blank" rel="noreferrer">{T('查看来源 ↗')}</a>
           )
         ) : isChat ? null : (
           // 精选对话的完整内容就在本页，没有外部原件，不提供「新窗口打开」以免跳去看原始 JSON
-          <a className="ghost-btn" href={openUrl} target="_blank" rel="noreferrer">新窗口打开</a>
+          <a className="ghost-btn" href={openUrl} target="_blank" rel="noreferrer">{T('新窗口打开')}</a>
         )}
         <button
           className="ghost-btn"
           title={asset.password_protected
-            ? '复制含链接与访问密码的完整文案，一次发给同事'
-            : '复制带分享码的完整链接，可直接发给同事'}
+            ? T('复制含链接与访问密码的完整文案，一次发给同事')
+            : T('复制带分享码的完整链接，可直接发给同事')}
           onClick={async () => {
             // 只复制成果台详情页地址，绝不复制 iframe 的 /raw 直链：
             // raw 地址不带分享码，同事首次打开会看到网关的「链接不完整」403 页。
@@ -300,24 +313,24 @@ export default function Detail({ meta }: { meta: Meta }) {
             }
             const ok = await copyText(text);
             if (!ok) {
-              window.prompt('自动复制失败，请手动复制下面的内容：', text);
+              window.prompt(T('自动复制失败，请手动复制下面的内容：'), text);
               return;
             }
             setCopied(true);
-            if (canCopyPassword) setNotice('已复制含链接与访问密码的完整文案，可直接发给同事。');
+            if (canCopyPassword) setNotice(T('已复制含链接与访问密码的完整文案，可直接发给同事。'));
             window.setTimeout(() => setCopied(false), 2000);
           }}
         >
-          {copied ? '✓ 已复制' : '复制分享链接'}
+          {copied ? `✓ ${T('已复制')}` : T('复制分享链接')}
         </button>
-        {meta.auth.isAdmin && <button className="ghost-btn" onClick={() => navigate(withShare('/admin'))}>编辑</button>}
+        {meta.auth.isAdmin && <button className="ghost-btn" onClick={() => navigate(withShare('/admin'))}>{T('编辑')}</button>}
         {(meta.auth.isAdmin || asset.can_delete) && (
           <>
             <button className="ghost-btn" onClick={() => openPassword('regenerate')}>
-              {asset.password_protected ? '重置密码' : '设置密码'}
+              {asset.password_protected ? T('重置密码') : T('设置密码')}
             </button>
             {!!asset.password_protected && (
-              <button className="ghost-btn" onClick={() => openPassword('clear')}>取消密码</button>
+              <button className="ghost-btn" onClick={() => openPassword('clear')}>{T('取消密码')}</button>
             )}
           </>
         )}
@@ -325,10 +338,10 @@ export default function Detail({ meta }: { meta: Meta }) {
           <button
             className="ghost-btn danger-btn"
             disabled={delBusy}
-            title="删除自己发布的成果；后台仍保留内容与记录，管理员可恢复"
+            title={T('删除自己发布的成果；后台仍保留内容与记录，管理员可恢复')}
             onClick={doDelete}
           >
-            删除成果
+            {T('删除成果')}
           </button>
         )}
       </div>
@@ -337,19 +350,19 @@ export default function Detail({ meta }: { meta: Meta }) {
         <aside className="detail-side" aria-hidden={!sideOpen}>
           {!isChat && asset.summary && (
             <div className="meta-row">
-              <div className="meta-label">一句话价值</div>
+              <div className="meta-label">{T('一句话价值')}</div>
               <div className="meta-value" style={{ fontWeight: 600 }}>{asset.summary}</div>
             </div>
           )}
           {asset.description && (
             <div className="meta-row">
-              <div className="meta-label">作用与价值</div>
+              <div className="meta-label">{T('作用与价值')}</div>
               <div className="meta-value">{asset.description}</div>
             </div>
           )}
           {asset.use_cases.length > 0 && (
             <div className="meta-row">
-              <div className="meta-label">什么时候该看</div>
+              <div className="meta-label">{T('什么时候该看')}</div>
               <div className="meta-value">
                 {asset.use_cases.map((u) => (
                   <div key={u}>· {u}</div>
@@ -359,72 +372,72 @@ export default function Detail({ meta }: { meta: Meta }) {
           )}
           {asset.audience.length > 0 && (
             <div className="meta-row">
-              <div className="meta-label">适合谁</div>
-              <div className="meta-value">{asset.audience.join('、')}</div>
+              <div className="meta-label">{T('适合谁')}</div>
+              <div className="meta-value">{asset.audience.join(lang === 'en' ? ', ' : '、')}</div>
             </div>
           )}
           <div className="meta-row">
-            <div className="meta-label">主题 / 标签</div>
+            <div className="meta-label">{T('主题 / 标签')}</div>
             <div className="card-tags">
               {[...new Set([...asset.topics, ...asset.tags])].map((t) => (
                 <span key={t} className="tag">{t}</span>
               ))}
-              {!asset.topics.length && !asset.tags.length && <span className="faint small">未标注</span>}
+              {!asset.topics.length && !asset.tags.length && <span className="faint small">{T('未标注')}</span>}
             </div>
           </div>
           <div className="meta-row">
-            <div className="meta-label">版本</div>
+            <div className="meta-label">{T('版本')}</div>
             <div className="meta-value">
               v{asset.version ?? 1}
               {asset.change_note ? ` · ${asset.change_note}` : ''}
             </div>
           </div>
           <div className="meta-row">
-            <div className="meta-label">作者 / 更新</div>
-            <div className="meta-value">{asset.author || '匿名'} · {fmtDate(asset.updated_at)}</div>
+            <div className="meta-label">{T('作者 / 更新')}</div>
+            <div className="meta-value">{asset.author || T('匿名')} · {fmtDate(asset.updated_at)}</div>
           </div>
           <div className="meta-row">
-            <div className="meta-label">时效</div>
+            <div className="meta-label">{T('时效')}</div>
             <div className="meta-value">
-              {asset.freshness || '未标注'}
+              {freshnessLabel(asset.freshness, lang) || T('未标注')}
               {asset.human_verified
                 ? asset.verified_at
-                  ? ` · 已核对于 ${fmtDate(asset.verified_at)}`
-                  : ' · 已核对'
-                : ' · 未核对'}
+                  ? T(' · 已核对于 {date}', { date: fmtDate(asset.verified_at) })
+                  : T(' · 已核对')
+                : T(' · 未核对')}
             </div>
           </div>
           <div className="meta-row">
-            <div className="meta-label">浏览量</div>
+            <div className="meta-label">{T('浏览量')}</div>
             <div className="meta-value">
-              <div>累计 <b>{asset.view_count}</b> 次 · 今日 <b>{asset.today_views ?? 0}</b> 次</div>
+              <div>{T('累计 {total} 次 · 今日 {today} 次', { total: asset.view_count, today: asset.today_views ?? 0 })}</div>
               <div>
-                近 {meta.rules?.hotDays ?? 7} 天 <b>{asset.recent_views ?? 0}</b> 人看过
-                {asset.last_view_at ? ` · 最近 ${fmtDate(asset.last_view_at)}` : ''}
+                {T('近 {days} 天 {recent} 人看过', { days: meta.rules?.hotDays ?? 7, recent: asset.recent_views ?? 0 })}
+                {asset.last_view_at ? ` · ${T('最近 {date}', { date: fmtDate(asset.last_view_at) })}` : ''}
               </div>
               <div className="faint small" style={{ marginTop: 5, lineHeight: 1.6 }}>
-                含未登录访问；详情页、新窗口打开、外链跳转都会计数，iframe 预加载不重复计。
+                {T('含未登录访问；详情页、新窗口打开、外链跳转都会计数，iframe 预加载不重复计。')}
               </div>
             </div>
           </div>
           <div className="meta-row">
-            <div className="meta-label">收藏 / 标志</div>
+            <div className="meta-label">{T('收藏 / 标志')}</div>
             <div className="meta-value">
-              <div>{asset.favorite_count ?? 0} 人收藏</div>
+              <div>{T('{n} 人收藏', { n: asset.favorite_count ?? 0 })}</div>
               <div style={{ marginTop: 6 }}><LabelBadges labels={asset.labels} /></div>
-              {!asset.labels?.length && <span className="faint small">暂无系统标签</span>}
+              {!asset.labels?.length && <span className="faint small">{T('暂无系统标签')}</span>}
             </div>
           </div>
           {meta.auth.isAdmin && asset.search_terms.length > 0 && (
             <div className="meta-row">
-              <div className="meta-label">AI 检索词（仅管理员可见）</div>
-              <div className="meta-value faint small">{asset.search_terms.join('、')}</div>
+              <div className="meta-label">{T('AI 检索词（仅管理员可见）')}</div>
+              <div className="meta-value faint small">{asset.search_terms.join(lang === 'en' ? ', ' : '、')}</div>
             </div>
           )}
           {meta.auth.isAdmin && <VersionPanel assetId={asset.id} onRolledBack={() => api.asset(asset.id).then(setAsset)} />}
         </aside>
         {!sideOpen && (
-          <button className="side-handle" onClick={toggleSide} title="展开信息栏" aria-label="展开信息栏">
+          <button className="side-handle" onClick={toggleSide} title={T('展开信息栏')} aria-label={T('展开信息栏')}>
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
               <path d="M6 3l5 5-5 5" />
             </svg>
@@ -455,7 +468,7 @@ export default function Detail({ meta }: { meta: Meta }) {
             <EmbedPreview asset={asset} isAdmin={meta.auth.isAdmin} />
           )}
           {isExternal && asset.type !== 'link' && asset.type !== 'tip' && !isSkill && (
-            <div className="preview-note"><p className="muted">该成果托管在外部地址，请点击右上角「新窗口打开」。</p></div>
+            <div className="preview-note"><p className="muted">{T('该成果托管在外部地址，请点击右上角「新窗口打开」。')}</p></div>
           )}
         </main>
       </div>
@@ -484,6 +497,7 @@ function SidebarIcon({ collapsed }: { collapsed: boolean }) {
 }
 
 function VersionPanel({ assetId, onRolledBack }: { assetId: string; onRolledBack: () => void }) {
+  const T = useT();
   const [items, setItems] = useState<Array<{ id: string; version: number; note: string; created_at: string }>>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -495,13 +509,13 @@ function VersionPanel({ assetId, onRolledBack }: { assetId: string; onRolledBack
 
   return (
     <div className="meta-row">
-      <div className="meta-label">版本历史</div>
+      <div className="meta-label">{T('版本历史')}</div>
       <button className="ghost-btn" style={{ width: '100%' }} onClick={() => setOpen(!open)}>
-        {open ? '收起' : `查看历史（${items.length}）`}
+        {open ? T('收起') : T('查看历史（{n}）', { n: items.length })}
       </button>
       {open && (
         <div style={{ marginTop: 8 }}>
-          {!items.length && <div className="faint small">还没有历史版本。替换一次内容后，旧版本会自动存到这里。</div>}
+          {!items.length && <div className="faint small">{T('还没有历史版本。替换一次内容后，旧版本会自动存到这里。')}</div>}
           {items.map((v) => (
             <div key={v.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
               <span className="small">v{v.version}</span>
@@ -513,7 +527,7 @@ function VersionPanel({ assetId, onRolledBack }: { assetId: string; onRolledBack
                 className="ghost-btn"
                 disabled={busy}
                 onClick={async () => {
-                  if (!confirm(`回滚到 v${v.version}？当前状态会先存为新版本，可再滚回来。`)) return;
+                  if (!confirm(T('回滚到 v{version}？当前状态会先存为新版本，可再滚回来。', { version: v.version }))) return;
                   setBusy(true);
                   try {
                     await api.rollback(assetId, v.version);
@@ -524,7 +538,7 @@ function VersionPanel({ assetId, onRolledBack }: { assetId: string; onRolledBack
                   }
                 }}
               >
-                回滚
+                {T('回滚')}
               </button>
             </div>
           ))}

@@ -739,3 +739,10 @@ select, .text-input {
   background: var(--brand); color: #fff; border-color: var(--brand); opacity: 1;
 }
 .user-pager .faint { margin-left: 6px; }
+
+/* ---------- 中英文切换 ---------- */
+.lang-switch {
+  padding: 5px 11px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+  min-width: 46px; white-space: nowrap;
+}
+.login-lang-switch { position: fixed; top: 16px; right: 20px; z-index: 5; }

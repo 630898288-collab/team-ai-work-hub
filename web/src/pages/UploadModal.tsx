@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { api, type Asset, type Meta } from '../api';
+import { useLang, useT } from '../i18n';
 import { IssuedPasswordPanel } from '../components/PasswordGate';
 
 type Mode = 'file' | 'link';
@@ -70,6 +71,8 @@ export default function UploadModal({
   onClose: () => void;
   onDone: (a: Asset) => void;
 }) {
+  const T = useT();
+  const { lang } = useLang();
   const [mode, setMode] = useState<Mode>('file');
   const [file, setFile] = useState<File | null>(null);
   const [form, setForm] = useState<FormState>(INITIAL);
@@ -134,20 +137,20 @@ export default function UploadModal({
 
   async function submit() {
     if (mode === 'file' && !file) {
-      setErr('请先选择要上传的文件');
+      setErr(T('请先选择要上传的文件'));
       return;
     }
     if (mode === 'link' && !form.url.trim()) {
-      setErr('请填写链接地址');
+      setErr(T('请填写链接地址'));
       return;
     }
     if (mode === 'file' && isSkill && file && !/\.zip$/i.test(file.name)) {
-      setErr('Skill 共享需要上传 .zip 安装包；普通文件请切换回「普通成果」');
+      setErr(T('Skill 共享需要上传 .zip 安装包；普通文件请切换回「普通成果」'));
       return;
     }
-    const missing = REQUIRED.filter(([k]) => !String(form[k] ?? '').trim()).map(([, label]) => label);
+    const missing = REQUIRED.filter(([k]) => !String(form[k] ?? '').trim()).map(([, label]) => T(label));
     if (missing.length) {
-      setErr(`请填写：${missing.join('、')}`);
+      setErr(T('请填写：{fields}', { fields: missing.join(lang === 'en' ? ', ' : '、') }));
       return;
     }
     setBusy(true);
@@ -176,13 +179,15 @@ export default function UploadModal({
           password: r.accessPassword ?? null,
           kept: Boolean(r.passwordKept),
           asset: r.asset,
-          note: r.incomplete?.length ? `已发布，但仍有字段为空：${r.incomplete.join('、')}` : '',
+          note: r.incomplete?.length
+            ? T('已发布，但仍有字段为空：{fields}', { fields: r.incomplete.join(lang === 'en' ? ', ' : '、') })
+            : '',
         });
         return;
       }
       onDone(r.asset);
     } catch (e: any) {
-      setErr(`发布失败：${e.message}`);
+      setErr(T('发布失败：{message}', { message: e.message }));
     } finally {
       setBusy(false);
     }
@@ -211,7 +216,7 @@ export default function UploadModal({
       }}
     >
       <div className="modal upload-modal">
-        <h3>发布成果</h3>
+        <h3>{T('发布成果')}</h3>
 
         <div className="publish-tabs">
           <button
@@ -220,7 +225,7 @@ export default function UploadModal({
             disabled={busy}
             onClick={() => { setMode('file'); setErr(''); }}
           >
-            上传文件
+            {T('上传文件')}
           </button>
           <button
             type="button"
@@ -228,30 +233,30 @@ export default function UploadModal({
             disabled={busy}
             onClick={() => { setMode('link'); setErr(''); }}
           >
-            外部链接
+            {T('外部链接')}
           </button>
         </div>
 
         <div className="field" style={{ marginTop: 14 }}>
-          <label>资料类型</label>
+          <label>{T('资料类型')}</label>
           <select value={form.type} onChange={onTypeChange} disabled={busy}>
-            <option value="">普通成果（按文件自动判断）</option>
-            <option value="tip">干货（公众号文章 / 网页资讯，内嵌打开）</option>
-            <option value="skill">Skill共享（可下载 + 一键复制安装指令）</option>
+            <option value="">{T('普通成果（按文件自动判断）')}</option>
+            <option value="tip">{T('干货（公众号文章 / 网页资讯，内嵌打开）')}</option>
+            <option value="skill">{T('Skill共享（可下载 + 一键复制安装指令）')}</option>
           </select>
         </div>
 
         <p className="hint">
           {isTip
-            ? '干货：粘贴公众号文章或网页资讯的地址，详情页会内嵌打开原文。系统先检测对方是否允许内嵌；公众号文章一般可直接嵌，若对方站点拒绝，会保留「新窗口打开」。'
+            ? T('干货：粘贴公众号文章或网页资讯的地址，详情页会内嵌打开原文。系统先检测对方是否允许内嵌；公众号文章一般可直接嵌，若对方站点拒绝，会保留「新窗口打开」。')
             : isSkill
               ? mode === 'file'
-                ? 'Skill 共享：上传打包好的 ZIP，同事可下载安装包，或复制整段安装指令发给 Agent 自动安装。'
-                : 'Skill 已发布到 GitHub：填仓库地址与 ZIP 下载直链，不占用成果台存储；同事点下载会跳到 GitHub。'
+                ? T('Skill 共享：上传打包好的 ZIP，同事可下载安装包，或复制整段安装指令发给 Agent 自动安装。')
+                : T('Skill 已发布到 GitHub：填仓库地址与 ZIP 下载直链，不占用成果台存储；同事点下载会跳到 GitHub。')
               : mode === 'file'
-                ? '不用 Agent 也能发：选文件、填好信息，发布后立刻出现在首页。'
-                : '成果已经发布成应用、在线文档或看板？直接登记 URL，不传文件，同事点卡片即可在页面里内嵌预览。'}
-          {' '}发布者自动记为 <b>{meta.auth.user?.name ?? '当前登录用户'}</b>，不用手填。
+                ? T('不用 Agent 也能发：选文件、填好信息，发布后立刻出现在首页。')
+                : T('成果已经发布成应用、在线文档或看板？直接登记 URL，不传文件，同事点卡片即可在页面里内嵌预览。')}
+          {' '}{T('发布者自动记为 {name}，不用手填。', { name: meta.auth.user?.name ?? T('当前登录用户') })}
         </p>
 
         {mode === 'file' ? (
@@ -271,10 +276,10 @@ export default function UploadModal({
               }}
             >
               {file
-                ? `已选择：${file.name}（${(file.size / 1024).toFixed(0)} KB）`
+                ? T('已选择：{name}（{size} KB）', { name: file.name, size: (file.size / 1024).toFixed(0) })
                 : isSkill
-                  ? '点击选择 Skill 安装包 .zip，或拖到这里'
-                  : '点击选择文件，或拖到这里（HTML / PDF / Markdown / 文本 / 图片）'}
+                  ? T('点击选择 Skill 安装包 .zip，或拖到这里')
+                  : T('点击选择文件，或拖到这里（HTML / PDF / Markdown / 文本 / 图片）')}
             </div>
             <input
               ref={fileRef}
@@ -292,41 +297,41 @@ export default function UploadModal({
         ) : (
           <>
             <div className="field" style={{ marginTop: 14 }}>
-              <label>链接地址 <span className="req">*</span></label>
+              <label>{T('链接地址')} <span className="req">*</span></label>
               <input
                 type="url"
                 value={form.url}
                 onChange={setter('url')}
-                placeholder={isTip ? 'https://mp.weixin.qq.com/s/… 或任意资讯文章地址' : 'https://… 已发布的应用、在线文档、数据看板等'}
+                placeholder={isTip
+                  ? T('https://mp.weixin.qq.com/s/… 或任意资讯文章地址')
+                  : T('https://… 已发布的应用、在线文档、数据看板等')}
               />
             </div>
             <div className="field-grid">
               <div className="field">
-                <label>内嵌预览地址（可选）</label>
+                <label>{T('内嵌预览地址（可选）')}</label>
                 <input
                   type="url"
                   value={form.embed_url}
                   onChange={setter('embed_url')}
-                  placeholder="留空 = 直接用上面的链接内嵌"
+                  placeholder={T('留空 = 直接用上面的链接内嵌')}
                 />
               </div>
               <div className="field">
-                <label>内嵌方式</label>
+                <label>{T('内嵌方式')}</label>
                 <select value={form.embed_mode} onChange={setter('embed_mode')}>
-                  <option value="auto">自动判断（推荐）</option>
-                  <option value="always">始终内嵌</option>
-                  <option value="never">不内嵌，只给打开按钮</option>
+                  <option value="auto">{T('自动判断（推荐）')}</option>
+                  <option value="always">{T('始终内嵌')}</option>
+                  <option value="never">{T('不内嵌，只给打开按钮')}</option>
                 </select>
               </div>
             </div>
             <div className="hint embed-form-hint">
-              发布后详情页会把网页<b>直接嵌在页面里</b>预览；系统先自动检测对方是否允许内嵌，被拒绝时会说明原因并保留「新窗口打开」。
-              若平台提供官方嵌入链接（如飞书云文档组件），填到上面「内嵌预览地址」即可强制使用。
+              {T('发布后详情页会把网页直接嵌在页面里预览；系统先自动检测对方是否允许内嵌，被拒绝时会说明原因并保留「新窗口打开」。若平台提供官方嵌入链接（如飞书云文档组件），填到上面「内嵌预览地址」即可强制使用。')}
             </div>
             {isFeishuLink && (
               <div className="banner info" style={{ marginTop: 8 }}>
-                这是飞书文档：请先把分享权限设为「互联网上获得链接的人可阅读」。公司内部文档需要登录，
-                浏览器常会拦截 iframe 里的第三方 Cookie，若预览空白请点「新窗口打开」；也可以把飞书开放平台云文档组件生成的嵌入地址填到上面。
+                {T('这是飞书文档：请先把分享权限设为「互联网上获得链接的人可阅读」。公司内部文档需要登录，浏览器常会拦截 iframe 里的第三方 Cookie，若预览空白请点「新窗口打开」；也可以把飞书开放平台云文档组件生成的嵌入地址填到上面。')}
               </div>
             )}
           </>
@@ -334,25 +339,25 @@ export default function UploadModal({
 
         {isSkill && (
           <div className="skill-form">
-            <div className="skill-form-title">Skill 安装信息</div>
+            <div className="skill-form-title">{T('Skill 安装信息')}</div>
             <div className="field-grid">
               <div className="field">
-                <label>技能目录名</label>
+                <label>{T('技能目录名')}</label>
                 <input
                   value={form.skill_dir}
                   onChange={setter('skill_dir')}
-                  placeholder="如 geo-report-writer，即安装时的目录名"
+                  placeholder={T('如 geo-report-writer，即安装时的目录名')}
                 />
               </div>
               <div className="field">
-                <label>是否需要 .env 配置</label>
+                <label>{T('是否需要 .env 配置')}</label>
                 <select value={form.skill_requires_env} onChange={setter('skill_requires_env')}>
-                  <option value="false">不需要</option>
-                  <option value="true">需要（包内应有 .env.example）</option>
+                  <option value="false">{T('不需要')}</option>
+                  <option value="true">{T('需要（包内应有 .env.example）')}</option>
                 </select>
               </div>
               <div className="field">
-                <label>安装包下载直链（GitHub 形态必填）</label>
+                <label>{T('安装包下载直链（GitHub 形态必填）')}</label>
                 <input
                   value={form.skill_download_url}
                   onChange={setter('skill_download_url')}
@@ -360,7 +365,7 @@ export default function UploadModal({
                 />
               </div>
               <div className="field">
-                <label>仓库 / 来源地址</label>
+                <label>{T('仓库 / 来源地址')}</label>
                 <input
                   value={form.skill_repo_url}
                   onChange={setter('skill_repo_url')}
@@ -369,16 +374,16 @@ export default function UploadModal({
               </div>
             </div>
             <div className="field">
-              <label>安装补充说明（可选）</label>
+              <label>{T('安装补充说明（可选）')}</label>
               <input
                 value={form.skill_install_note}
                 onChange={setter('skill_install_note')}
-                placeholder="如：需要先配置飞书多维表权限"
+                placeholder={T('如：需要先配置飞书多维表权限')}
               />
             </div>
             <div className="hint skill-form-hint">
-              安装包只做原样存储与下载，平台不解包、不执行其中脚本。请不要把 .env、令牌或凭据打进 ZIP。
-              {mode === 'link' && ' GitHub 形态不上传文件，务必填好 ZIP 下载直链，否则「下载」只会打开仓库主页。'}
+              {T('安装包只做原样存储与下载，平台不解包、不执行其中脚本。请不要把 .env、令牌或凭据打进 ZIP。')}
+              {mode === 'link' && ` ${T('GitHub 形态不上传文件，务必填好 ZIP 下载直链，否则「下载」只会打开仓库主页。')}`}
             </div>
           </div>
         )}
@@ -387,67 +392,67 @@ export default function UploadModal({
 
         <div className="field-grid" style={{ marginTop: 16 }}>
           <div className="field">
-            <label>标题 <span className="req">*</span></label>
-            <input value={form.title} onChange={setter('title')} placeholder="说清是什么，建议 ≤20 字" />
+            <label>{T('标题')} <span className="req">*</span></label>
+            <input value={form.title} onChange={setter('title')} placeholder={T('说清是什么，建议 ≤20 字')} />
           </div>
           <div className="field">
-            <label>一句话价值 <span className="req">*</span></label>
-            <input value={form.summary} onChange={setter('summary')} placeholder="同事扫一眼判断跟自己有没有关" />
+            <label>{T('一句话价值')} <span className="req">*</span></label>
+            <input value={form.summary} onChange={setter('summary')} placeholder={T('同事扫一眼判断跟自己有没有关')} />
           </div>
         </div>
 
         <div className="field">
-          <label>作用与价值 <span className="req">*</span></label>
+          <label>{T('作用与价值')} <span className="req">*</span></label>
           <textarea
             value={form.description}
             onChange={setter('description')}
-            placeholder="2-3 句：这是什么 → 核心结论/内容 → 为什么值得看"
+            placeholder={T('2-3 句：这是什么 → 核心结论/内容 → 为什么值得看')}
           />
         </div>
 
         <div className="field-grid">
           <div className="field">
-            <label>标签 <span className="req">*</span></label>
-            <input value={form.tags} onChange={setter('tags')} placeholder="3-6 个，逗号分隔" />
+            <label>{T('标签')} <span className="req">*</span></label>
+            <input value={form.tags} onChange={setter('tags')} placeholder={T('3-6 个，逗号分隔')} />
           </div>
           <div className="field">
-            <label>检索词 <span className="req">*</span></label>
-            <input value={form.search_terms} onChange={setter('search_terms')} placeholder="6-12 个口语/简称/同义词，逗号分隔" />
+            <label>{T('检索词')} <span className="req">*</span></label>
+            <input value={form.search_terms} onChange={setter('search_terms')} placeholder={T('6-12 个口语/简称/同义词，逗号分隔')} />
           </div>
           <div className="field">
-            <label>时效 <span className="req">*</span></label>
+            <label>{T('时效')} <span className="req">*</span></label>
             <select value={form.freshness} onChange={setter('freshness')}>
-              <option value="evergreen">长期有效</option>
-              <option value="6个月">6个月</option>
-              <option value="一次性">一次性</option>
-              <option value="需定期更新">需定期更新</option>
+              <option value="evergreen">{T('长期有效')}</option>
+              <option value="6个月">{T('6个月')}</option>
+              <option value="一次性">{T('一次性')}</option>
+              <option value="需定期更新">{T('需定期更新')}</option>
             </select>
           </div>
           <div className="field">
-            <label>主题（分类）</label>
-            <input value={form.topics} onChange={setter('topics')} placeholder="1-3 个业务大类，逗号分隔" />
+            <label>{T('主题（分类）')}</label>
+            <input value={form.topics} onChange={setter('topics')} placeholder={T('1-3 个业务大类，逗号分隔')} />
           </div>
           <div className="field">
-            <label>适用场景</label>
-            <input value={form.use_cases} onChange={setter('use_cases')} placeholder="什么时候该看，逗号分隔" />
+            <label>{T('适用场景')}</label>
+            <input value={form.use_cases} onChange={setter('use_cases')} placeholder={T('什么时候该看，逗号分隔')} />
           </div>
           <div className="field">
-            <label>适合谁</label>
-            <input value={form.audience} onChange={setter('audience')} placeholder="如 市场部、电商团队" />
+            <label>{T('适合谁')}</label>
+            <input value={form.audience} onChange={setter('audience')} placeholder={T('如 市场部、电商团队')} />
           </div>
           <div className="field">
-            <label>稳定标识 slug（可选）</label>
-            <input value={form.slug} onChange={setter('slug')} placeholder="留空自动生成" />
+            <label>{T('稳定标识 slug（可选）')}</label>
+            <input value={form.slug} onChange={setter('slug')} placeholder={T('留空自动生成')} />
           </div>
           <div className="field">
-            <label>版本说明（可选）</label>
-            <input value={form.note} onChange={setter('note')} placeholder="如 v1 首版 / 换了地址" />
+            <label>{T('版本说明（可选）')}</label>
+            <input value={form.note} onChange={setter('note')} placeholder={T('如 v1 首版 / 换了地址')} />
           </div>
         </div>
         <div className="hint" style={{ marginTop: 2 }}>
           {mode === 'file'
-            ? '填了 slug 后，以后再传同一个 slug 就是覆盖升级（旧版本保留可回滚）；不填则每次都是新卡片。'
-            : '填了 slug 后，以后再登记同一个 slug 就是更新这条链接（旧版本保留可回滚）；不填则每次都是新卡片。'}
+            ? T('填了 slug 后，以后再传同一个 slug 就是覆盖升级（旧版本保留可回滚）；不填则每次都是新卡片。')
+            : T('填了 slug 后，以后再登记同一个 slug 就是更新这条链接（旧版本保留可回滚）；不填则每次都是新卡片。')}
         </div>
 
         <div className="pw-publish-box">
@@ -458,18 +463,17 @@ export default function UploadModal({
               disabled={busy}
               onChange={(e) => setNeedPassword(e.target.checked)}
             />
-            <span>开启密码访问（发布时随机生成 8 位密码）</span>
+            <span>{T('开启密码访问（发布时随机生成 8 位密码）')}</span>
           </label>
           <div className="hint">
-            开启后，详情页、新窗口打开、转发的直链与下载都要求输入密码。密码只在发布成功后显示一次，请立即复制保存；
-            忘记密码只能由管理员重置。不勾选时，覆盖升级会保留这条成果原有的密码设置。
+            {T('开启后，详情页、新窗口打开、转发的直链与下载都要求输入密码。密码只在发布成功后显示一次，请立即复制保存；忘记密码只能由管理员重置。不勾选时，覆盖升级会保留这条成果原有的密码设置。')}
           </div>
         </div>
 
         <div className="modal-actions">
-          <button className="ghost-btn" onClick={onClose} disabled={busy}>取消</button>
+          <button className="ghost-btn" onClick={onClose} disabled={busy}>{T('取消')}</button>
           <button className="primary-btn" onClick={submit} disabled={busy}>
-            {busy ? '发布中…' : isTip ? '发布干货到共享台' : mode === 'file' ? '发布到共享台' : '登记链接到共享台'}
+            {busy ? T('发布中…') : isTip ? T('发布干货到共享台') : mode === 'file' ? T('发布到共享台') : T('登记链接到共享台')}
           </button>
         </div>
       </div>

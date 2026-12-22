@@ -264,6 +264,8 @@ export async function assetRoutes(app: FastifyInstance) {
         name: config.site.name,
         shortName: config.site.shortName,
         subtitle: config.site.subtitle,
+        nameEn: config.site.nameEn,
+        subtitleEn: config.site.subtitleEn,
         // 前端生成分享链接时用；裸域名访问也能拿到，不必依赖首访地址栏带码
         shareCode: config.share.code,
       },

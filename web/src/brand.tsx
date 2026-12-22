@@ -7,6 +7,13 @@ export const DEFAULT_SITE = {
   subtitle: '团队成果沉淀 · 检索 · 复用',
 };
 
+/** 英文模式的内置默认站名/副标题：后台未填英文字段时使用 */
+export const DEFAULT_SITE_EN = {
+  name: 'Team AI Work Hub',
+  shortName: 'AI Work Hub',
+  subtitle: 'Team AI outputs, organized & searchable',
+};
+
 /**
  * 站点图标：中心节点 + 三个共享节点，表达「成果汇聚到一处、大家共用」。
  * 渐变 id 按实例生成，避免同一页面出现多个图标时互相覆盖。

@@ -21,6 +21,9 @@ export const config = {
       name: getSettingOr('site.name', process.env.SITE_NAME ?? '团队 AI 成果共享台'),
       shortName: getSettingOr('site.shortName', process.env.SITE_SHORT_NAME ?? 'AI 成果共享台'),
       subtitle: getSettingOr('site.subtitle', process.env.SITE_SUBTITLE ?? '团队成果沉淀 · 检索 · 复用'),
+      // 英文模式显示：留空时前端回退内置英文默认名
+      nameEn: getSettingOr('site.nameEn', process.env.SITE_NAME_EN ?? ''),
+      subtitleEn: getSettingOr('site.subtitleEn', process.env.SITE_SUBTITLE_EN ?? ''),
     };
   },
 

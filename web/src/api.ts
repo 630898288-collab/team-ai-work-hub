@@ -1,3 +1,5 @@
+import { getLang, t as translate, type Lang } from './i18n';
+
 /** type='chat' 时存在 assets.metadata.conversation 里的精选对话（结构由服务端校验） */
 export type ConversationNode = {
   stage: string;
@@ -137,10 +139,10 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
     }
     // 密码门不是「登录失效」：不能触发全局跳登录页，否则会被带到登录页而不是密码框
     if (body?.code === 'password_required') {
-      throw new PasswordRequiredError(body.error ?? '这条成果需要访问密码', body.gate);
+      throw new PasswordRequiredError(body.error ?? translate('这条成果需要访问密码'), body.gate);
     }
     window.dispatchEvent(new CustomEvent('hub:unauthorized'));
-    throw new Error('未登录');
+    throw new Error(translate('未登录'));
   }
   if (!res.ok) {
     const text = await res.text();
@@ -182,7 +184,15 @@ export type PublishToken = {
 };
 
 export type Meta = {
-  site?: { name: string; shortName: string; subtitle: string; shareCode?: string };
+  site?: {
+    name: string;
+    shortName: string;
+    subtitle: string;
+    /** 英文模式站点名与副标题（后台可配；未填时前端用内置英文默认名） */
+    nameEn?: string;
+    subtitleEn?: string;
+    shareCode?: string;
+  };
   auth: { provider: string; loggedIn: boolean; user: { name: string } | null; isAdmin: boolean; feishuReady: boolean };
   renderers: Array<{ type: string; label: string; preview: string; color: string; uploadable: boolean }>;
   llm: { enabled: boolean; provider: string; model: string };
@@ -356,7 +366,7 @@ export const api = {
     } catch {
       /* 非 JSON 响应按状态码报错 */
     }
-    if (!res.ok) throw new Error(data.error ?? `验证失败（${res.status}）`);
+    if (!res.ok) throw new Error(data.error ?? translate('验证失败（{status}）', { status: res.status }));
     return data as unknown as { ok: boolean; asset: Asset };
   },
   /** 管理员重新生成 / 指定 / 清除某条成果的访问密码（后台用，含已删除成果） */
@@ -473,14 +483,14 @@ export const api = {
     }),
 };
 
-export function fmtDate(s?: string | null) {
+export function fmtDate(s?: string | null, lang: Lang = getLang()) {
   if (!s) return '';
   const d = new Date(s);
   if (Number.isNaN(d.getTime())) return '';
   const diff = Date.now() - d.getTime();
   const day = 86400000;
-  if (diff < day) return '今天';
-  if (diff < 2 * day) return '昨天';
-  if (diff < 30 * day) return `${Math.floor(diff / day)} 天前`;
+  if (diff < day) return translate('今天', undefined, lang);
+  if (diff < 2 * day) return translate('昨天', undefined, lang);
+  if (diff < 30 * day) return translate('{n} 天前', { n: Math.floor(diff / day) }, lang);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
